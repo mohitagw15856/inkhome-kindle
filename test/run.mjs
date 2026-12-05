@@ -136,7 +136,9 @@ await test("reading: manual log plus KOReader import", () => {
     k.Ink.go("reading"); k.flush();
     k.tap("+15"); k.tap("+10");
     const s = k.Ink.readSummary();
-    assert.equal(s.today.min, 15); assert.equal(s.today.pages, 10); assert.ok(s.streak >= 1);
+    // The sample KOReader data may fall on today's date, in which case it is added in.
+    const auto = k.Ink.get("readauto")[k.Ink.dkey()] || { min: 0, pages: 0 };
+    assert.equal(s.today.min, 15 + auto.min); assert.equal(s.today.pages, 10 + auto.pages); assert.ok(s.streak >= 1);
     assert.deepEqual(k.Ink.get("readauto")["2026-12-05"], { min: 40, pages: 31 });
 });
 
