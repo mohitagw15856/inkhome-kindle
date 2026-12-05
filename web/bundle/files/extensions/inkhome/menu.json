@@ -1,0 +1,16 @@
+{
+    "items": [
+        {
+            "name": "Inkhome",
+            "priority": 0,
+            "items": [
+                { "name": "Open Inkhome", "priority": 1, "action": "bin/run.sh", "params": "launch", "exitmenu": true },
+                { "name": "Check for update", "priority": 2, "action": "bin/run.sh", "params": "update", "exitmenu": true },
+                { "name": "Back up my data now", "priority": 3, "action": "bin/run.sh", "params": "backup", "exitmenu": false },
+                { "name": "Keep screen on (dashboard)", "priority": 4, "action": "bin/run.sh", "params": "awake-on", "exitmenu": false },
+                { "name": "Let screen sleep again", "priority": 5, "action": "bin/run.sh", "params": "awake-off", "exitmenu": false },
+                { "name": "Uninstall Inkhome", "priority": 9, "action": "bin/run.sh", "params": "uninstall", "exitmenu": true }
+            ]
+        }
+    ]
+}

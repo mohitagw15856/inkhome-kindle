@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Install · Inkhome for Kindle</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="wrap">
+    <nav class="nav" aria-label="Main" id="nav"></nav>
+
+    <h1>Install Inkhome</h1>
+    <p class="lede">Plug the Kindle into this computer with a USB cable, choose your apps, and press Install. The Kindle must already be jailbroken; <a href="index.html#check">check that first</a>.</p>
+
+    <h2>1. Choose your apps</h2>
+    <p>Start from a pack, or tick apps one by one. Only the apps you tick appear on the Inkhome home screen. You can change this later by installing again; your data is kept.</p>
+    <div class="btns" id="packs"></div>
+    <p class="soft" id="packnote"></p>
+    <div class="grid" id="apps"></div>
+
+    <h2>2. Connect the Kindle</h2>
+    <p>When the browser asks, choose the Kindle drive itself (the top level, usually named <b>Kindle</b>), and allow editing.</p>
+    <div id="conn"></div>
+    <div class="verdict" id="found" role="status" aria-live="polite" hidden></div>
+
+    <h2>3. Install</h2>
+    <div class="btns">
+        <button class="btn" id="install" disabled>Install on this Kindle</button>
+        <button class="btn ghost" id="zip">Download as a zip instead</button>
+    </div>
+    <progress id="bar" max="1" value="0" hidden></progress>
+    <div class="log" id="log" role="log" aria-live="polite"></div>
+    <div class="panel" id="next" hidden>
+        <h3>Now, on the Kindle</h3>
+        <ol class="steps">
+            <li>Eject the Kindle from the computer and unplug it.</li>
+            <li>In the library, open <b>Inkhome</b>. The first start takes a few seconds.</li>
+            <li>If Inkhome is not in the library, the jailbreak's hotfix is missing or needs running again: open “Run Hotfix”, then look again.</li>
+        </ol>
+    </div>
+    <p class="note">Using the zip: unzip it, then copy the <code>documents</code>, <code>extensions</code> and <code>inkhome</code> folders onto the top level of the Kindle drive, merging with the folders already there.</p>
+
+    <h2>Remove Inkhome</h2>
+    <p>The clean way is on the Kindle: open <b>Inkhome Uninstall</b> from the library. It removes the app and its launchers and keeps your data. If the Kindle will not start Inkhome at all, remove the files from here instead.</p>
+    <div class="btns">
+        <button class="btn ghost" id="remove" disabled>Remove Inkhome files from this Kindle</button>
+        <label class="check" style="margin:0"><input type="checkbox" id="wipe"><div><b>Also delete my Inkhome data</b><span>Habits, journal, tasks and backups in the inkhome folder. Wallpapers and fonts stay.</span></div></label>
+    </div>
+
+    <footer>Inkhome is an independent project, not affiliated with or endorsed by Amazon.</footer>
+</div>
+<script type="module" src="assets/nav.js"></script>
+<script type="module">
+    import { $, h, connectBar, connected, writeFile, exists, remove, zip, download, siteBase } from "./assets/kindle.js";
+    import { check } from "./assets/checker.js";
+
+    const APPS = [
+        ["habits", "Habits", "Daily ticks, streaks, heat map"],
+        ["reading", "Reading streak", "Minutes and pages per day"],
+        ["focus", "Focus timer", "Pomodoro sessions"],
+        ["planner", "Planner", "Today's tasks, with sync"],
+        ["journal", "Journal", "One line a day, exports to Markdown"],
+        ["cards", "Flashcards", "HSK 1 and 2 plus your own decks"],
+        ["digest", "Morning digest", "Your daily briefing page"],
+        ["inbox", "Inbox", "Articles to read offline"],
+        ["dash", "Desk dashboard", "Clock, weather, habits, tasks"],
+        ["walls", "Wallpapers", "Shows the sleep-screen pictures you installed"],
+        ["notes", "Notes", "Quick notes, exported to Markdown"],
+        ["count", "Countdowns", "Days until your events"],
+        ["mood", "Mood", "Daily mood and a year in pixels"],
+        ["body", "Body", "Weight trend and water"],
+        ["spend", "Spending", "Amounts by category and month"],
+        ["tally", "Counters", "Count anything"],
+        ["books", "Books", "Reading list and yearly goal"],
+        ["quotes", "Highlights", "A daily highlight from your clippings"],
+        ["quiz", "Quiz", "Mandarin multiple-choice rounds"],
+        ["cal", "Calendar", "Events from a calendar file"],
+        ["timer", "Timer", "Countdown timer and stopwatch"],
+        ["breathe", "Breathe", "Guided breathing rhythms"],
+        ["sudoku", "Sudoku", "Puzzles in three levels"],
+        ["review", "Week", "This week against last week"],
+        ["frame", "Photo frame", "Slideshow of your wallpapers"],
+    ];
+    const PACKS = [
+        { name: "Everything", apps: APPS.map((a) => a[0]), habits: [] },
+        { name: "Reader", apps: ["reading", "books", "quotes", "inbox", "journal", "notes", "walls", "frame", "dash"], habits: ["Read 20 minutes"] },
+        { name: "Language learner", apps: ["cards", "quiz", "habits", "reading", "focus", "timer", "journal", "dash"], habits: ["Flashcards", "Read"] },
+        { name: "Productivity", apps: ["habits", "planner", "cal", "focus", "timer", "notes", "journal", "review", "digest", "count", "dash"], habits: ["Plan the day", "Deep work", "Exercise"] },
+        { name: "Wellbeing", apps: ["habits", "mood", "body", "breathe", "journal", "tally", "review", "dash"], habits: ["Walk", "Meditate", "Sleep by 11"] },
+        { name: "Minimal", apps: ["habits", "planner", "journal"], habits: [] },
+    ];
+    let pack = null;
+    const saved = JSON.parse(localStorage.getItem("inkhome.apps") || "null");
+    $("#apps").append(...APPS.map(([id, name, desc]) => h("label", { class: "check" },
+        h("input", { type: "checkbox", value: id, checked: !saved || saved.includes(id) }), h("div", {}, h("b", {}, name), h("span", {}, desc)))));
+    const chosen = () => [...document.querySelectorAll("#apps input:checked")].map((i) => i.value);
+    $("#packs").append(...PACKS.map((p) => h("button", { class: "btn ghost", onclick: (e) => {
+        pack = p;
+        for (const i of document.querySelectorAll("#apps input")) i.checked = p.apps.includes(i.value);
+        for (const b of document.querySelectorAll("#packs button")) b.className = b === e.target ? "btn" : "btn ghost";
+        $("#packnote").textContent = `${p.name}: ${p.apps.length} apps` + (p.habits.length ? `, and a new Kindle starts with these habits: ${p.habits.join(", ")}.` : ".");
+    } }, p.name)));
+    $("#apps").addEventListener("change", () => { pack = null; for (const b of document.querySelectorAll("#packs button")) b.className = "btn ghost"; $("#packnote").textContent = ""; });
+
+    const log = (line) => { $("#log").textContent += line + "\n"; $("#log").scrollTop = 1e9; };
+
+    connectBar($("#conn"), (info) => {
+        $("#install").disabled = false;
+        $("#remove").disabled = false;
+        const found = $("#found");
+        found.hidden = false;
+        const points = [];
+        let level = "ok";
+        if (info.firmware) {
+            const r = check({ firmware: info.firmware, registered: "yes", ads: "unsure" });
+            points.push(`Firmware ${info.firmware} read from the Kindle. ${r.level === "ok" ? "WinterBreak applies to it." : "WinterBreak does not apply to it; see the checker."}`);
+        } else points.push("The firmware version could not be read from the drive. Look it up on the Kindle under Settings, Device options, Device info.");
+        if (info.extensions || info.kual) points.push("Signs of a jailbreak are present (" + [info.kual && "KUAL", info.extensions && "an extensions folder"].filter(Boolean).join(", ") + ").");
+        else { level = "warn"; points.push("No KUAL or extensions folder was found. That is fine if you jailbroke without them, but if the Kindle is not jailbroken yet, Inkhome will not appear in the library after installing."); }
+        if (info.inkhome) points.push(`Inkhome ${info.inkhome} is already installed. Installing again updates it and keeps your data.`);
+        if (info.koreader) points.push("KOReader is installed, so the Reading app will count your reading automatically.");
+        found.className = "verdict " + level;
+        found.replaceChildren(h("h3", {}, "What is on this Kindle"), h("ul", {}, points.map((p) => h("li", {}, p))));
+    });
+
+    /** Fetch the bundle and return [{path, data}] ready to write, with the app choice applied. */
+    async function payload() {
+        const manifest = await (await fetch("bundle/manifest.json", { cache: "no-store" })).json();
+        const apps = chosen();
+        localStorage.setItem("inkhome.apps", JSON.stringify(apps));
+        const files = [];
+        for (const f of manifest.files) {
+            const res = await fetch("bundle/files/" + f.path.split("/").map(encodeURIComponent).join("/"), { cache: "no-store" });
+            if (!res.ok) throw new Error(`Could not download ${f.path} (${res.status}).`);
+            let data = new Uint8Array(await res.arrayBuffer());
+            if (f.path.endsWith("js/enabled.js")) {
+                data = `/* Written by the web installer. An empty list means every app is shown. */\nvar INK_ENABLED = ${JSON.stringify(apps)};\nvar INK_SITE = ${JSON.stringify(siteBase())};\n`;
+            } else if (f.path.endsWith("inkhome/stamp.txt")) {
+                data = new TextDecoder().decode(data).trim() + " " + apps.join(",") + "\n";
+            }
+            files.push({ path: f.path, data });
+        }
+        files.push({ path: "inkhome/update.conf", data: `SITE=${siteBase()}\n` });
+        // First habits for a starter pack. The app uses them only if it has no habits and no backup.
+        if (pack && pack.habits.length) files.push({ path: "inkhome/seed.json", data: JSON.stringify({ pack: pack.name, habits: pack.habits }) });
+        files.push({ path: "inkhome/README.txt", data: "This folder holds your Inkhome data: tasks, digest, inbox articles, decks and backups.\nIt is safe to copy as a backup. Deleting it resets Inkhome.\n" });
+        return { version: manifest.version, files };
+    }
+
+    $("#install").addEventListener("click", async () => {
+        const bar = $("#bar"), button = $("#install");
+        button.disabled = true;
+        $("#log").textContent = "";
+        $("#next").hidden = true;
+        try {
+            if (!connected()) throw new Error("Connect the Kindle first.");
+            log("Downloading Inkhome…");
+            const { version, files } = await payload();
+            bar.hidden = false;
+            for (let i = 0; i < files.length; i++) {
+                await writeFile(files[i].path, files[i].data);
+                bar.value = (i + 1) / files.length;
+            }
+            log(`Inkhome ${version} written: ${files.length} files.`);
+            log(`Apps on the home screen: ${chosen().join(", ") || "none selected, so all are shown"}.`);
+            log("Done. Eject the Kindle before unplugging it.");
+            $("#next").hidden = false;
+            $("#next").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } catch (err) {
+            log("Install stopped: " + err.message);
+            log("Nothing on the Kindle is harmed by a partial copy; fix the problem and press Install again.");
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    $("#zip").addEventListener("click", async () => {
+        try {
+            const { version, files } = await payload();
+            download(zip(files), `inkhome-kindle-${version}.zip`);
+        } catch (err) { log("Could not build the zip: " + err.message); }
+    });
+
+    $("#remove").addEventListener("click", async () => {
+        $("#log").textContent = "";
+        if (!connected()) { log("Connect the Kindle first."); return; }
+        const targets = ["documents/Inkhome.sh", "documents/InkhomeUpdate.sh", "documents/InkhomeUninstall.sh", "documents/inkhome", "extensions/inkhome"];
+        if ($("#wipe").checked) targets.push("inkhome");
+        let n = 0;
+        for (const t of targets) if (await exists(t)) { if (await remove(t)) { n++; log("Removed " + t); } else log("Could not remove " + t); }
+        log(n ? "Inkhome's files are gone. A hidden app registration may remain on the Kindle; it is inert and is replaced if you install again." : "No Inkhome files were found on this Kindle.");
+        if (!$("#wipe").checked) log("Your data in the inkhome folder was kept.");
+    });
+</script>
+</body>
+</html>

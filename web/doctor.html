@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Doctor · Inkhome for Kindle</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="wrap">
+    <nav class="nav" aria-label="Main" id="nav"></nav>
+
+    <h1>Kindle Doctor</h1>
+    <p class="lede">A check-up for the Kindle, a way to drop books onto it, and a full backup of your Inkhome data. Doctor only reads, unless you press a button that says otherwise.</p>
+    <div id="conn"></div>
+
+    <h2>Check-up</h2>
+    <div class="btns"><button class="btn" id="run" disabled>Run the check-up</button><span class="soft" id="progress"></span></div>
+    <div id="report"></div>
+
+    <h2>Book drop</h2>
+    <p>Copy books and documents into the Kindle's library. Kindle formats work everywhere; EPUB files open in KOReader only.</p>
+    <div class="btns"><label class="btn ghost" for="books" style="margin:0">Choose files to send</label><input id="books" type="file" multiple hidden accept=".azw3,.azw,.mobi,.prc,.kfx,.pdf,.txt,.epub,.cbz,.fb2,.djvu"></div>
+
+    <h2>Back up and restore Inkhome</h2>
+    <p>Everything Inkhome keeps on the Kindle in one zip: habits, journal, notes, tasks, decks, inbox and settings. Restore copies a backup zip back onto a Kindle, for example a new one.</p>
+    <div class="btns">
+        <button class="btn ghost" id="backup" disabled>Download a full backup</button>
+        <label class="btn ghost" for="restore" style="margin:0">Restore from a backup zip</label><input id="restore" type="file" accept=".zip" hidden>
+    </div>
+    <div class="log" id="log" role="log" aria-live="polite"></div>
+
+    <footer>Inkhome is an independent project, not affiliated with or endorsed by Amazon.</footer>
+</div>
+<script type="module" src="assets/nav.js"></script>
+<script type="module">
+    import { $, h, connectBar, connected, inspect, walk, entries, exists, readText, writeFile, zip, download, readBytes } from "./assets/kindle.js";
+    import { check, parseVersion, compare } from "./assets/checker.js";
+    import { unzip } from "./assets/parsers.js";
+
+    const log = (line) => { $("#log").textContent += line + "\n"; };
+    const need = () => { if (!connected()) { $("#log").textContent = "Connect the Kindle first.\n"; return false; } return true; };
+    const mb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(n >= 104857600 ? 0 : 1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+    const BOOK = /\.(azw3|azw|mobi|prc|kfx|pdf|txt|epub|cbz|fb2|djvu)$/i;
+
+    /** Gather the facts. Kept separate from the page so it can be tested. */
+    async function examine(onProgress = () => {}) {
+        const info = await inspect(), top = await entries(""), findings = [];
+        const add = (level, title, detail) => findings.push({ level, title, detail });
+
+        if (info.firmware) {
+            const c = check({ firmware: info.firmware, registered: "yes", ads: "unsure" });
+            add(c.level === "ok" ? "ok" : "warn", `Firmware ${info.firmware}`, c.level === "ok" ? "WinterBreak applies to this firmware." : "WinterBreak does not apply to this firmware. See the checker for the other methods.");
+        } else add("warn", "Firmware version not found", "The Kindle did not expose system/version.txt. Look it up under Settings, Device options, Device info.");
+
+        const signs = [info.kual && "KUAL", info.extensions && "an extensions folder", top.some((e) => e.name === "mrpackages") && "MRPI", info.koreader && "KOReader"].filter(Boolean);
+        add(signs.length ? "ok" : "warn", signs.length ? "Jailbreak signs found" : "No sign of a jailbreak", signs.length ? signs.join(", ") + "." : "No KUAL, extensions, MRPI or KOReader. If the Kindle is not jailbroken, Inkhome cannot start.");
+
+        const bins = top.filter((e) => e.kind === "file" && /\.bin$/i.test(e.name)).map((e) => e.name);
+        if (bins.length) add("warn", "Update files on the Kindle", `${bins.join(", ")}. A .bin file at the top level is installed the next time the Kindle updates. Delete it unless you put it there on purpose.`);
+        const partial = top.find((e) => /^update\.bin\.tmp\.partial$/i.test(e.name));
+        if (partial) add(partial.kind === "directory" ? "ok" : "warn", partial.kind === "directory" ? "Update blocker folder present" : "A firmware update is part-downloaded", partial.kind === "directory" ? "The update.bin.tmp.partial folder is the classic way to block updates on older firmware." : "update.bin.tmp.partial is a download in progress. Turn airplane mode on and delete it.");
+
+        if (info.inkhome) {
+            let latest = null;
+            try { latest = (await (await fetch("version.json", { cache: "no-store" })).json()).version; } catch { /* offline */ }
+            const behind = latest && compare(parseVersion(info.inkhome), parseVersion(latest)) < 0;
+            add(behind ? "warn" : "ok", `Inkhome ${info.inkhome} installed`, behind ? `Version ${latest} is available. Install again from the Install page; your data is kept.` : "Up to date.");
+            const launchers = ["Inkhome.sh", "InkhomeUpdate.sh", "InkhomeUninstall.sh"];
+            const missing = [];
+            for (const l of launchers) if (!(await exists("documents/" + l))) missing.push(l);
+            if (missing.length) add("warn", "Launchers missing", `${missing.join(", ")} not found in documents. Install again to put them back.`);
+        } else add("warn", "Inkhome is not installed", "Use the Install page.");
+
+        let backupAge = null;
+        for await (const f of walk("inkhome/backup")) if (f.path.endsWith("state.txt")) backupAge = Math.floor((Date.now() - f.modified) / 864e5);
+        if (info.inkhome) add(backupAge === null ? "warn" : backupAge > 14 ? "warn" : "ok", backupAge === null ? "No Inkhome backup yet" : `Last Inkhome backup: ${backupAge === 0 ? "today" : backupAge + " days ago"}`,
+            backupAge === null ? "A backup is written each time Inkhome is opened from the library." : "Written each time Inkhome is opened from the library.");
+
+        // Library: count books by type, and find sidecar folders whose book is gone.
+        const byType = {}, sizes = {}, bookStems = new Set(), sdr = new Set();
+        let files = 0;
+        for await (const f of walk("")) {
+            files++;
+            if (files % 200 === 0) onProgress(files);
+            const topName = f.path.split("/")[0];
+            sizes[topName] = (sizes[topName] || 0) + f.size;
+            if (!f.path.startsWith("documents/") || f.path.startsWith("documents/inkhome/")) continue;
+            const parts = f.path.split("/"), sdrAt = parts.findIndex((p) => /\.sdr$/i.test(p));
+            if (sdrAt >= 0) { sdr.add(parts.slice(0, sdrAt + 1).join("/")); continue; }
+            const m = BOOK.exec(f.path);
+            if (m) { const t = m[1].toLowerCase(); byType[t] = (byType[t] || 0) + 1; bookStems.add(f.path.replace(/\.[^./]+$/, "")); }
+        }
+        const orphans = [...sdr].filter((d) => !bookStems.has(d.replace(/\.sdr$/i, ""))).sort();
+        const books = Object.values(byType).reduce((a, b) => a + b, 0);
+        add("ok", `${books} book${books === 1 ? "" : "s"} in the library`, Object.entries(byType).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${n} ${t}`).join(", ") || "The documents folder has no books.");
+        if (byType.epub && !info.koreader) add("warn", "EPUB files without KOReader", `${byType.epub} EPUB file${byType.epub === 1 ? "" : "s"} will not open in the Kindle's own reader. Install KOReader, or convert them.`);
+        if (orphans.length) add("warn", `${orphans.length} leftover sidecar folder${orphans.length === 1 ? "" : "s"}`, "These .sdr folders hold reading positions for books that are no longer there, and can be deleted by hand: " + orphans.slice(0, 8).join(", ") + (orphans.length > 8 ? ", and more." : "."));
+        const wallpapers = (await entries("screensaver")).filter((e) => /^bg_ss\d+\.png$/i.test(e.name)).length;
+        add("ok", `${wallpapers} wallpaper${wallpapers === 1 ? "" : "s"}, ${(await entries("fonts")).filter((e) => /\.(ttf|otf)$/i.test(e.name)).length} custom font files`, "Managed from the Wallpapers and Fonts & icons pages.");
+        return { findings, sizes, files };
+    }
+    window.inkhomeExamine = examine;
+
+    $("#run").addEventListener("click", async () => {
+        if (!need()) return;
+        $("#run").disabled = true;
+        $("#report").replaceChildren();
+        try {
+            const { findings, sizes, files } = await examine((n) => { $("#progress").textContent = `Reading… ${n} files`; });
+            $("#progress").textContent = `${files} files read.`;
+            const total = Object.values(sizes).reduce((a, b) => a + b, 0);
+            $("#report").append(
+                ...findings.map((f) => h("div", { class: "verdict " + f.level }, h("h3", {}, f.title), h("p", {}, f.detail))),
+                h("h3", {}, `What is using space (${mb(total)} in files)`),
+                h("table", { class: "plain" }, Object.entries(sizes).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, size]) => h("tr", {}, h("td", {}, name), h("td", {}, mb(size)),
+                    h("td", { style: "width:50%" }, h("div", { style: `background:var(--ink);height:10px;border-radius:5px;width:${Math.max(1, Math.round(size / total * 100))}%` }))))));
+        } catch (err) { $("#progress").textContent = "The check-up stopped: " + err.message; }
+        $("#run").disabled = false;
+    });
+
+    $("#books").addEventListener("change", async (e) => {
+        if (!need()) return;
+        $("#log").textContent = "";
+        const koreader = await exists("koreader");
+        for (const f of e.target.files) {
+            await writeFile("documents/" + f.name, f);
+            log(`Sent ${f.name} (${mb(f.size)}).` + (/\.(epub|cbz|fb2|djvu)$/i.test(f.name) && !koreader ? " This format needs KOReader, which is not on this Kindle." : ""));
+        }
+        log("Eject the Kindle; the books appear in the library after a moment.");
+        e.target.value = "";
+    });
+
+    $("#backup").addEventListener("click", async () => {
+        if (!need()) return;
+        $("#log").textContent = "";
+        const files = [];
+        for await (const f of walk("inkhome")) if (!f.path.startsWith("inkhome/tmp-update")) files.push({ path: f.path, data: await readBytes(f.path) });
+        if (!files.length) { log("There is no inkhome folder on this Kindle yet."); return; }
+        download(zip(files), `inkhome-backup-${new Date().toISOString().slice(0, 10)}.zip`);
+        log(`Backed up ${files.length} files. For the newest habits and journal, open Inkhome on the Kindle once before backing up.`);
+    });
+
+    $("#restore").addEventListener("change", async (e) => {
+        if (!need() || !e.target.files[0]) return;
+        $("#log").textContent = "";
+        try {
+            const items = (await unzip(new Uint8Array(await e.target.files[0].arrayBuffer()))).filter((f) => f.path.startsWith("inkhome/") && !f.path.split("/").includes(".."));
+            if (!items.length) { log("That zip has no inkhome folder in it, so nothing was restored."); return; }
+            for (const f of items) await writeFile(f.path, f.data);
+            log(`Restored ${items.length} files into the inkhome folder. On the Kindle, open Inkhome, then Settings, then “Restore from backup” to load habits and journal.`);
+        } catch (err) { log("Restore stopped: " + err.message); }
+        e.target.value = "";
+    });
+
+    connectBar($("#conn"), () => { $("#run").disabled = false; $("#backup").disabled = false; });
+</script>
+</body>
+</html>

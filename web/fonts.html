@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fonts &amp; icons · Inkhome for Kindle</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="wrap">
+    <nav class="nav" aria-label="Main" id="nav"></nav>
+
+    <h1>Fonts &amp; icons</h1>
+    <p class="lede">Add reading fonts to the Kindle and choose the icon set for the Inkhome home screen.</p>
+    <div id="conn"></div>
+    <div class="log" id="log" role="log" aria-live="polite"></div>
+
+    <h2>Reading fonts</h2>
+    <p>Fonts go in the Kindle's own <code>fonts</code> folder and then appear in the reader's <b>Aa</b> menu under Font Family. This is a standard Kindle feature and needs no jailbreak. All fonts here are free under the SIL Open Font License and are downloaded from the Google Fonts repository when you press Install.</p>
+    <div class="grid" id="fonts"></div>
+    <h3>Your own font files</h3>
+    <p>TrueType and OpenType files (<code>.ttf</code>, <code>.otf</code>). For a full family, add Regular, Italic, Bold and Bold Italic.</p>
+    <div class="btns"><label class="btn ghost" for="own" style="margin:0">Choose font files</label><input id="own" type="file" accept=".ttf,.otf" multiple hidden></div>
+
+    <h2>Home screen icons</h2>
+    <p>Pick the symbols Inkhome shows on its tiles. Text size and light or dark mode are set on the Kindle, under Settings in Inkhome.</p>
+    <div class="grid" id="packs"></div>
+
+    <footer>Inkhome is an independent project, not affiliated with or endorsed by Amazon.</footer>
+</div>
+<script type="module" src="assets/nav.js"></script>
+<script type="module">
+    import { $, h, connectBar, connected, writeFile, writeJSON } from "./assets/kindle.js";
+
+    const RAW = "https://raw.githubusercontent.com/google/fonts/main/ofl/";
+    // Files marked optional are skipped quietly if the repository does not have them.
+    const FONTS = [
+        { name: "Literata", note: "Made for long reading; the Google Play Books face.", dir: "literata", files: ["Literata[opsz,wght].ttf", "Literata-Italic[opsz,wght].ttf"], css: "Georgia, serif" },
+        { name: "Atkinson Hyperlegible", note: "Designed for low vision; very clear letter shapes.", dir: "atkinsonhyperlegible", files: ["AtkinsonHyperlegible-Regular.ttf", "AtkinsonHyperlegible-Italic.ttf", "AtkinsonHyperlegible-Bold.ttf", "AtkinsonHyperlegible-BoldItalic.ttf"], css: "Verdana, sans-serif" },
+        { name: "EB Garamond", note: "A classic book face with old-style elegance.", dir: "ebgaramond", files: ["EBGaramond[wght].ttf", "EBGaramond-Italic[wght].ttf"], css: "Garamond, serif" },
+        { name: "Source Serif 4", note: "Even and modern; good at small sizes.", dir: "sourceserif4", files: ["SourceSerif4[opsz,wght].ttf", "SourceSerif4-Italic[opsz,wght].ttf"], css: "Georgia, serif" },
+        { name: "Lora", note: "Warm, slightly calligraphic serif.", dir: "lora", files: ["Lora[wght].ttf", "Lora-Italic[wght].ttf"], css: "Georgia, serif" },
+        { name: "Merriweather", note: "Sturdy and wide; holds up on low-contrast screens.", dir: "merriweather", files: ["Merriweather[opsz,wdth,wght].ttf", "Merriweather-Italic[opsz,wdth,wght].ttf"], css: "Georgia, serif" },
+        { name: "Crimson Pro", note: "Compact and bookish; fits more on a page.", dir: "crimsonpro", files: ["CrimsonPro[wght].ttf", "CrimsonPro-Italic[wght].ttf"], css: "Georgia, serif" },
+        { name: "Lexend", note: "A sans serif tuned for reading fluency.", dir: "lexend", files: ["Lexend[wght].ttf"], css: "Verdana, sans-serif" },
+    ];
+    const ICONS = [
+        { name: "Classic", note: "The default symbols.", glyphs: {} },
+        { name: "Letters", note: "Plain capital letters; the most legible.", glyphs: { habits: "H", reading: "R", focus: "F", planner: "P", journal: "J", cards: "C", digest: "D", inbox: "I", dash: "▣", walls: "W", settings: "S" } },
+        { name: "Hanzi", note: "One Chinese character per app.", glyphs: { habits: "习", reading: "读", focus: "专", planner: "计", journal: "记", cards: "字", digest: "晨", inbox: "信", dash: "钟", walls: "图", settings: "设" } },
+        { name: "Shapes", note: "Geometric marks only.", glyphs: { habits: "●", reading: "▤", focus: "◐", planner: "□", journal: "◆", cards: "▲", digest: "○", inbox: "▭", dash: "▣", walls: "▨", settings: "◇" } },
+    ];
+    const DEFAULTS = { habits: "✓", reading: "≡", focus: "◔", planner: "☐", journal: "✎", cards: "字", digest: "☀", inbox: "✉", dash: "▣", walls: "▨", settings: "⚙" };
+
+    const log = (line) => { $("#log").textContent += line + "\n"; };
+    const need = () => { if (!connected()) { $("#log").textContent = "Connect the Kindle first.\n"; return false; } return true; };
+
+    $("#fonts").append(...FONTS.map((f) => h("div", { class: "card" },
+        h("h3", { style: `font-family:${f.css}` }, f.name), h("p", {}, f.note),
+        h("div", { class: "btns" }, h("button", { class: "btn ghost", onclick: async (e) => {
+            if (!need()) return;
+            e.target.disabled = true;
+            $("#log").textContent = "";
+            let n = 0;
+            for (const file of f.files) {
+                try {
+                    const res = await fetch(RAW + f.dir + "/" + encodeURIComponent(file));
+                    if (!res.ok) { log(`Skipped ${file}: not available (${res.status}).`); continue; }
+                    // Kindle font menus cope poorly with brackets in file names.
+                    await writeFile("fonts/" + file.replace(/\[.*?\]/g, "").replace(/-?\.ttf$/, ".ttf"), new Uint8Array(await res.arrayBuffer()));
+                    n++;
+                } catch (err) { log(`Could not fetch ${file}: ${err.message}`); }
+            }
+            log(n ? `${f.name}: ${n} file${n === 1 ? "" : "s"} written to the fonts folder. Eject, then look in the reader's Aa menu.` : `${f.name} was not installed.`);
+            e.target.disabled = false;
+        } }, "Install")))));
+
+    $("#own").addEventListener("change", async (e) => {
+        if (!need()) return;
+        $("#log").textContent = "";
+        for (const f of e.target.files) { await writeFile("fonts/" + f.name, f); log(`Copied ${f.name}.`); }
+        log("Eject the Kindle, then look in the reader's Aa menu.");
+    });
+
+    $("#packs").append(...ICONS.map((p) => {
+        const glyphs = { ...DEFAULTS, ...p.glyphs };
+        return h("div", { class: "card" }, h("h3", {}, p.name), h("p", { style: "font-size:1.5rem;letter-spacing:0.25em;margin-bottom:6px", "aria-hidden": "true" }, Object.values(glyphs).slice(0, 8).join("")), h("p", {}, p.note),
+            h("div", { class: "btns" }, h("button", { class: "btn ghost", onclick: async () => {
+                if (!need()) return;
+                await writeJSON("inkhome/theme.json", { icons: p.name, glyphs: p.glyphs });
+                $("#log").textContent = `${p.name} icons saved. They show the next time Inkhome is opened.\n`;
+            } }, "Use these")));
+    }));
+
+    connectBar($("#conn"), (info) => { $("#log").textContent = info.fonts ? "This Kindle already has a fonts folder.\n" : "A fonts folder will be created on this Kindle.\n"; });
+</script>
+</body>
+</html>

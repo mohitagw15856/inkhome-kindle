@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inkhome for Kindle</title>
+    <meta name="description" content="A home screen of quiet tools for a jailbroken Kindle: habits, planner, journal, flashcards, a desk dashboard and your own wallpapers. Installed from the browser.">
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="wrap">
+    <nav class="nav" aria-label="Main" id="nav"></nav>
+
+    <h1>Your Kindle, with a home screen of your own.</h1>
+    <p class="lede">Inkhome adds 25 quiet tools to a jailbroken Kindle: habits, a planner, a journal, flashcards, a calendar, sudoku, a desk dashboard, your own sleep-screen wallpapers and more. This site checks your Kindle, walks you through the jailbreak, installs Inkhome over USB and removes it again.</p>
+    <div class="btns">
+        <a class="btn" href="#check">Check my Kindle</a>
+        <a class="btn ghost" href="install.html">Go to the installer</a>
+    </div>
+
+    <h2>What you get</h2>
+    <div class="grid" id="features"></div>
+
+    <h2 id="check">Can my Kindle run it?</h2>
+    <p>Inkhome is an app that runs on top of Amazon's software, so the Kindle has to be jailbroken first. Whether that is possible depends on the firmware version. Nothing on this page changes your Kindle.</p>
+    <div class="panel">
+        <div class="fields">
+            <div><label for="model">Kindle model</label><select id="model"></select></div>
+            <div><label for="fw">Firmware version</label><input id="fw" type="text" inputmode="decimal" placeholder="5.16.2.1.1" autocomplete="off"></div>
+            <div><label for="reg">Registered to an Amazon account?</label><select id="reg"><option value="yes">Yes</option><option value="no">No</option></select></div>
+            <div><label for="ads">Ads on the lock screen?</label><select id="ads"><option value="no">No</option><option value="yes">Yes</option><option value="unsure">Not sure</option></select></div>
+        </div>
+        <div class="verdict" id="verdict" role="status" aria-live="polite"></div>
+    </div>
+
+    <h2>How it works</h2>
+    <ol class="steps">
+        <li><b>Jailbreak</b> the Kindle with the method the checker names. The <a href="jailbreak.html">jailbreak guide</a> walks through it; the methods themselves are the KindleModding community's work.</li>
+        <li><b>Install</b> from this site: plug the Kindle in, pick the apps you want, press Install. Chrome or Edge on a computer writes the files straight to the Kindle; other browsers get a zip to copy across.</li>
+        <li><b>Open Inkhome</b> from the Kindle library. Updates arrive over Wi-Fi, and “Inkhome Uninstall” takes it off again.</li>
+    </ol>
+    <p class="note">Inkhome does not replace or modify the Kindle's firmware. It is a set of files in the Kindle's storage plus one app registration, and removing it leaves books, the store and the reader as they were. Jailbreaking is at your own risk and outside Amazon's terms.</p>
+
+    <footer>Inkhome is an independent project, not affiliated with or endorsed by Amazon. Kindle is a trademark of Amazon.</footer>
+</div>
+<script type="module" src="assets/nav.js"></script>
+<script type="module">
+    import { MODELS, check } from "./assets/checker.js";
+    import { $, h } from "./assets/kindle.js";
+
+    const FEATURES = [
+        ["✓", "Habits", "Tap to tick off the day. Streaks and a 26-week heat map."],
+        ["≡", "Reading streak", "Log minutes and pages. KOReader reading is counted for you."],
+        ["◔", "Focus timer", "A pomodoro that repaints once a minute, so it barely uses battery."],
+        ["☐", "Planner", "Today's tasks, added on the Kindle or synced from this site."],
+        ["✎", "Journal", "One prompt a day. Exports to Markdown for Obsidian."],
+        ["字", "Flashcards", "Spaced repetition with HSK 1 and 2 built in, plus your own decks."],
+        ["☀", "Morning digest", "Calendar, reminders, anything you send, on one page."],
+        ["✉", "Inbox", "Articles you send, readable offline in a clean paged view."],
+        ["▣", "Desk dashboard", "Clock, weather, habits and tasks for a docked Kindle."],
+        ["▨", "Wallpapers", "Any picture, dithered for e-ink, on the sleep screen."],
+        ["☰", "Notes", "Quick notes that export to Markdown."],
+        ["⧖", "Countdowns", "Days until the things you are waiting for."],
+        ["☺", "Mood", "One tap a day, and a year in pixels."],
+        ["⚖", "Body", "Weight trend and glasses of water."],
+        ["¤", "Spending", "Type an amount, tap a category, see the month."],
+        ["#", "Counters", "Count anything."],
+        ["◫", "Books", "To read, reading, finished, and a yearly goal."],
+        ["❝", "Highlights", "One of your own Kindle highlights, resurfaced daily."],
+        ["?", "Quiz", "Ten-question Mandarin rounds from the HSK decks."],
+        ["▦", "Calendar", "Your events, imported from any calendar file."],
+        ["⏱", "Timer", "A countdown timer and a stopwatch."],
+        ["◌", "Breathe", "Box breathing, 4-7-8 and 5-5."],
+        ["▩", "Sudoku", "Endless puzzles in three levels, each with one solution."],
+        ["∑", "Week", "This week against last week, across everything."],
+        ["▢", "Photo frame", "Your wallpapers as a slow slideshow."],
+    ];
+    $("#features").append(...FEATURES.map(([g, t, d]) => h("div", { class: "card" }, h("div", { class: "glyph", "aria-hidden": "true" }, g), h("h3", {}, t), h("p", {}, d))));
+
+    $("#model").append(...MODELS.map((m) => h("option", { value: m.id }, m.name)));
+    function render() {
+        const model = MODELS.find((m) => m.id === $("#model").value);
+        const r = check({ firmware: $("#fw").value, registered: $("#reg").value, ads: $("#ads").value, model });
+        const v = $("#verdict");
+        v.className = "verdict " + r.level;
+        v.replaceChildren(h("h3", {}, r.title), h("ul", {}, r.points.map((p) => h("li", {}, p))),
+            h("div", { class: "btns" }, r.links.map(([t, u], i) => h("a", { class: i ? "btn ghost" : "btn", href: u, target: "_blank", rel: "noopener" }, t))));
+    }
+    for (const id of ["model", "fw", "reg", "ads"]) $("#" + id).addEventListener("input", render);
+    render();
+</script>
+</body>
+</html>

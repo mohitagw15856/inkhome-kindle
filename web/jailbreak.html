@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Jailbreak guide · Inkhome for Kindle</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="wrap">
+    <nav class="nav" aria-label="Main" id="nav"></nav>
+
+    <h1>Jailbreak your Kindle</h1>
+    <p class="lede">Inkhome needs a jailbroken Kindle. This page walks through the two current methods and what to do afterwards. It is a summary of the <a href="https://kindlemodding.org/jailbreaking/">KindleModding</a> guides, written on 6 December 2026; theirs are the authority and are kept up to date, so open the linked guide beside this page and follow it where the two differ.</p>
+
+    <div class="panel">
+        <h3 style="margin-top:0">Read this before touching anything</h3>
+        <ul class="steps">
+            <li><b>Turn on airplane mode now and leave it on.</b> An automatic update can close the door, and a Kindle cannot be downgraded without a jailbreak.</li>
+            <li><b>It is not risk-free.</b> Jailbreaking is outside Amazon's terms, and a mistake can leave a Kindle unusable. Follow the steps exactly and do not improvise.</li>
+            <li><b>Find your firmware version:</b> the three dots, Settings, Device options, Device info. Then <a href="index.html#check">run the checker</a> to see which method applies.</li>
+            <li><b>Charge the Kindle</b> above half, and copy any personal documents you care about to your computer first.</li>
+            <li><b>Never copy a file to the Kindle that these steps do not name</b>, and never install firmware older than the one the Kindle shipped with.</li>
+        </ul>
+    </div>
+
+    <h2>Method A: WinterBreak</h2>
+    <p><b>For firmware below 5.18.1.</b> KindleModding states it does not work on 5.18.1 or later. <a href="https://kindlemodding.org/jailbreaking/WinterBreak/">Official WinterBreak guide</a>.</p>
+    <ol class="steps">
+        <li>Turn on airplane mode, then restart the Kindle.</li>
+        <li>On the computer, download <a href="https://github.com/KindleModding/WinterBreak/releases/latest/download/WinterBreak.tar.gz">WinterBreak.tar.gz</a> and extract it into a folder on the computer, not straight onto the Kindle.</li>
+        <li>Plug the Kindle in and copy everything from that folder to the top level of the Kindle drive, replacing files if asked. On a Mac or Linux the hidden folder <code>.active_content_sandbox</code> must be copied too (press <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd> in Finder to show hidden files).</li>
+        <li>Eject the Kindle and unplug it.</li>
+        <li>Open the Kindle Store (the cart icon). When asked, choose <b>Yes</b> to turn airplane mode off.</li>
+        <li>Tap the <b>WinterBreak</b> icon that appears. Wait about 30 seconds; text appears and the Kindle's interface restarts.</li>
+        <li>Turn airplane mode back on. Delete any <code>.bin</code> update files from the top level of the Kindle drive.</li>
+    </ol>
+    <p class="soft">WinterBreak installs the hotfix and blocks updates for you, so skip those two steps below.</p>
+
+    <h2>Method B: AdBreak</h2>
+    <p><b>For newer firmware, on a Kindle that is registered to an Amazon account and shows lock-screen ads.</b> It does not remove the ads. Whether your exact firmware is covered is decided by the <a href="https://kindlemodding.org/jailbreak-wizard.html">wizard</a>. <a href="https://kindlemodding.org/jailbreaking/AdBreak/">Official AdBreak guide</a>.</p>
+    <ol class="steps">
+        <li>Download <a href="https://github.com/KindleModding/AdBreak/releases/latest/download/adbreak.zip">adbreak.zip</a> on the computer.</li>
+        <li>Leave the Kindle on Wi-Fi until an ad shows on the lock screen. Then turn airplane mode on.</li>
+        <li>On the Kindle, open the top-right menu and choose <b>View all ads</b> once, so the ad files are stored.</li>
+        <li>Plug the Kindle in. In its <code>system</code> folder, copy the hidden <code>.assets</code> folder to the computer.</li>
+        <li>Unzip adbreak.zip and put its contents inside that <code>.assets</code> folder on the computer.</li>
+        <li>On Windows, double-click <code>replace.bat</code>. On a Mac or Linux, open a terminal in the folder and run:<br><code>find . -name 'details.html' -exec cp adbreak.html {} \;</code></li>
+        <li>Delete the Kindle's original <code>.assets</code> folder and copy your modified one back in its place.</li>
+        <li>Eject and unplug. Tap an ad, go through the pop-ups, and press <b>Close</b> on the one that says “Bang!”. The jailbreak then runs.</li>
+        <li>Delete any <code>.bin</code> update files from the top level of the Kindle drive.</li>
+    </ol>
+    <p class="soft">If it does nothing, check that <code>jb.sh</code> and <code>patchedUks.sqsh</code> are inside <code>.assets</code>. AdBreak blocks updates for you.</p>
+
+    <h2>Neither fits?</h2>
+    <p>KindleModding lists more methods (SpringBreak, Sanctuary and others), each for particular firmware. The <a href="https://kindlemodding.org/jailbreak-wizard.html">wizard</a> picks one from your serial number and firmware. If it finds none, keep airplane mode on and wait; new methods do appear.</p>
+
+    <h2>After the jailbreak</h2>
+    <h3>1. Hotfix</h3>
+    <p>Skip this if you used WinterBreak. The hotfix keeps the jailbreak working and lets the library run launchers such as Inkhome. <a href="https://kindlemodding.org/jailbreaking/Legacy/post-jailbreak/setting-up-a-hotfix/">Official hotfix guide</a>.</p>
+    <ol class="steps">
+        <li>With airplane mode on, copy <a href="https://github.com/KindleModding/Hotfix/releases/latest/download/Update_hotfix_universal.bin">Update_hotfix_universal.bin</a> to the top level of the Kindle drive. Remove any other <code>.bin</code> file there.</li>
+        <li>Eject. On the Kindle: Settings, the three dots, <b>Update Your Kindle</b>.</li>
+        <li>Open <b>Run Hotfix</b> in the library. Run it again after any firmware update.</li>
+    </ol>
+
+    <h3>2. KUAL and MRPI (recommended)</h3>
+    <p>KUAL is a launcher menu for extensions, and MRPI installs packages. Inkhome works without them, and adds its own entry to KUAL when present. <a href="https://kindlemodding.org/jailbreaking/Legacy/post-jailbreak/installing-kual-mrpi/">Official KUAL guide</a>.</p>
+    <ol class="steps">
+        <li>Free about 220 MB on the Kindle first.</li>
+        <li>Download <a href="https://github.com/KindleTweaks/PEKI/releases/latest/download/PEKI.zip">PEKI.zip</a>, unzip it, and copy <code>KUAL.sh</code> and <code>KUAL.jar</code> into the Kindle's <code>documents</code> folder.</li>
+        <li>Download MRPI (<code>kual-mrinstaller-khf.zip</code>, linked from the official guide), unzip it, and copy its <code>extensions</code> and <code>mrpackages</code> folders to the top level of the Kindle drive.</li>
+        <li>Eject. KUAL now opens from the library.</li>
+    </ol>
+
+    <h3>3. Block updates</h3>
+    <p>Skip this if you used WinterBreak or AdBreak. Otherwise follow the <a href="https://kindlemodding.org/jailbreaking/Legacy/post-jailbreak/disable-ota.html">official guide</a>: copy the <code>renameotabin</code> extension into <code>extensions</code>, then in KUAL choose <b>Rename OTA Binaries</b>, <b>Rename</b>. Choose <b>Restore</b> before any factory reset or deliberate update.</p>
+
+    <h3>4. KindleForge (optional)</h3>
+    <p><a href="https://github.com/KindleTweaks/KindleForge">KindleForge</a> is an app store for jailbroken Kindles. Two things in it matter for Inkhome: a custom-screensaver mod, which the Kindle needs before it will show your wallpapers, and the <code>utild</code> helper, which lets Inkhome's “Check for updates” button install an update in one tap.</p>
+
+    <h2>Then install Inkhome</h2>
+    <p>The Kindle is ready. Plug it in and go to the installer.</p>
+    <div class="btns"><a class="btn" href="install.html">Install Inkhome</a><a class="btn ghost" href="doctor.html">Check the Kindle with Doctor</a></div>
+
+    <h2>If something goes wrong</h2>
+    <table class="plain">
+        <tr><th>What you see</th><th>What to do</th></tr>
+        <tr><td>Inkhome is not in the library after installing</td><td>The hotfix is missing or needs running again. Open “Run Hotfix”, then look again.</td></tr>
+        <tr><td>The WinterBreak icon never appears in the store</td><td>The hidden <code>.active_content_sandbox</code> folder was not copied, or airplane mode stayed on. Recopy and try again.</td></tr>
+        <tr><td>The Kindle updated itself</td><td>Check the firmware again and rerun the checker. Updates are only blocked after a successful jailbreak.</td></tr>
+        <tr><td>You want everything back to stock</td><td>Run “Inkhome Uninstall” to remove Inkhome. Removing the jailbreak itself is covered by KindleModding.</td></tr>
+    </table>
+    <p class="note">For help with the jailbreak itself, the KindleModding community is the place; they ask that you read their guide top to bottom first.</p>
+
+    <footer>Inkhome is an independent project, not affiliated with or endorsed by Amazon or KindleModding. Jailbreak methods are the work of the KindleModding community.</footer>
+</div>
+<script type="module" src="assets/nav.js"></script>
+</body>
+</html>

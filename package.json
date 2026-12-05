@@ -1,0 +1,13 @@
+{
+  "name": "inkhome-kindle",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Inkhome for Kindle: a home screen of quiet tools for a jailbroken Kindle, plus the website that installs it.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node test/run.mjs && sh test/ctl.sh",
+    "serve": "python3 -m http.server 8765"
+  }
+}

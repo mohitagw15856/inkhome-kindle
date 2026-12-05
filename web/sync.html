@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sync · Inkhome for Kindle</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="wrap">
+    <nav class="nav" aria-label="Main" id="nav"></nav>
+
+    <h1>Sync</h1>
+    <p class="lede">Send tasks, a morning digest, articles and flashcard decks to the Kindle, and bring your journal and habits back out. Everything stays between this browser and the Kindle; nothing is uploaded.</p>
+    <div id="conn"></div>
+
+    <div class="tabs" role="tablist">
+        <button role="tab" data-tab="planner" aria-selected="true">Planner</button>
+        <button role="tab" data-tab="digest" aria-selected="false">Digest</button>
+        <button role="tab" data-tab="inbox" aria-selected="false">Inbox</button>
+        <button role="tab" data-tab="calendar" aria-selected="false">Calendar</button>
+        <button role="tab" data-tab="highlights" aria-selected="false">Highlights</button>
+        <button role="tab" data-tab="decks" aria-selected="false">Flashcard decks</button>
+        <button role="tab" data-tab="export" aria-selected="false">Journal &amp; habits out</button>
+    </div>
+
+    <section data-pane="planner">
+        <h2>Planner</h2>
+        <p>One task per line. Add <code>@2026-12-08</code> for a due date, and start a line with <code>[x]</code> for one that is done. Tasks you tick off on the Kindle stay ticked.</p>
+        <textarea id="planner" placeholder="Renew passport @2026-12-12&#10;Call the dentist&#10;[x] Book train tickets"></textarea>
+        <div class="btns"><button class="btn" data-save="planner">Save to Kindle</button><button class="btn ghost" data-download="planner">Download planner.json</button></div>
+    </section>
+
+    <section data-pane="digest" hidden>
+        <h2>Morning digest</h2>
+        <p>Start a section with <code>#</code>, then one item per line.</p>
+        <label for="dtitle">Title</label><input id="dtitle" type="text" value="Morning digest">
+        <label for="digest">Sections</label>
+        <textarea id="digest" placeholder="# Calendar&#10;09:30 Stand-up&#10;14:00 Dentist&#10;&#10;# Reminders&#10;Water the plants"></textarea>
+        <div class="btns"><button class="btn" data-save="digest">Save to Kindle</button><button class="btn ghost" data-download="digest">Download digest.json</button></div>
+    </section>
+
+    <section data-pane="inbox" hidden>
+        <h2>Inbox</h2>
+        <p>Paste the text of an article. It is stored on the Kindle and opens in Inkhome's reader, offline.</p>
+        <div class="fields">
+            <div><label for="atitle">Title</label><input id="atitle" type="text"></div>
+            <div><label for="asource">Source</label><input id="asource" type="text" placeholder="example.com"></div>
+        </div>
+        <label for="atext">Article text</label>
+        <textarea id="atext" style="font-family:inherit;min-height:200px"></textarea>
+        <div class="btns"><button class="btn" id="addarticle">Add to the Kindle's inbox</button><button class="btn ghost" id="dlarticle">Download as files</button></div>
+        <h3>On the Kindle</h3>
+        <table class="plain" id="articles"></table>
+    </section>
+
+    <section data-pane="calendar" hidden>
+        <h2>Calendar</h2>
+        <p>Export your calendar as an <code>.ics</code> file (Google Calendar, Apple Calendar and Outlook can all do this) and choose it here. Events from a week ago to a year ahead are sent, with simple repeats expanded.</p>
+        <div class="btns"><label class="btn ghost" for="ics" style="margin:0">Choose a calendar file</label><input id="ics" type="file" accept=".ics,text/calendar" hidden></div>
+        <div class="panel" id="calsummary" hidden></div>
+        <div class="btns">
+            <button class="btn" id="savecal" disabled>Save calendar to Kindle</button>
+            <button class="btn ghost" id="dlcal" disabled>Download calendar.json</button>
+            <button class="btn ghost" id="autodigest" disabled>Build today's digest from calendar and planner</button>
+        </div>
+    </section>
+
+    <section data-pane="highlights" hidden>
+        <h2>Highlights</h2>
+        <p>Every passage you highlight is kept by the Kindle in <code>My Clippings.txt</code>. Read it here to send your highlights to Inkhome, where one resurfaces each day, or to export them to Markdown for Obsidian.</p>
+        <div class="btns"><button class="btn" id="readclips">Read clippings from the Kindle</button><label class="btn ghost" for="clipfile" style="margin:0">Or choose My Clippings.txt</label><input id="clipfile" type="file" accept=".txt" hidden></div>
+        <div class="panel" id="clipsummary" hidden></div>
+        <div class="btns">
+            <button class="btn" id="sendclips" disabled>Send highlights to Inkhome</button>
+            <button class="btn ghost" id="clipsbybook" disabled>Markdown, one file per book (zip)</button>
+            <button class="btn ghost" id="clipsone" disabled>One Markdown file</button>
+        </div>
+    </section>
+
+    <section data-pane="decks" hidden>
+        <h2>Flashcard decks</h2>
+        <p>One card per line: front, reading, meaning, separated by commas or tabs. An example sentence and its translation can follow as a fourth and fifth part. HSK 1 and 2 are already built in.</p>
+        <label for="deckname">Deck name</label><input id="deckname" type="text" placeholder="Travel phrases">
+        <label for="deck">Cards</label>
+        <textarea id="deck" placeholder="你好, nǐ hǎo, hello&#10;谢谢, xièxie, thank you"></textarea>
+        <div class="btns"><button class="btn" id="adddeck">Add deck to the Kindle</button><button class="btn ghost" id="dldeck">Download decks.json</button></div>
+        <h3>Custom decks on the Kindle</h3>
+        <table class="plain" id="decklist"></table>
+    </section>
+
+    <section data-pane="export" hidden>
+        <h2>Journal and habits out</h2>
+        <p>Inkhome saves a backup to the Kindle each time it is opened from the library. Load it here to export your journal and notes as Markdown for Obsidian, and everything else as spreadsheets.</p>
+        <div class="btns"><button class="btn" id="loadbackup">Load backup from the Kindle</button><label class="btn ghost" for="backupfile" style="margin:0">Or choose state.txt</label><input id="backupfile" type="file" accept=".txt" hidden></div>
+        <div class="panel" id="summary" hidden></div>
+        <div class="btns">
+            <button class="btn ghost" id="mdone" disabled>Journal as one Markdown file</button>
+            <button class="btn ghost" id="mddaily" disabled>Journal as daily notes (zip)</button>
+            <button class="btn ghost" id="habitscsv" disabled>Habits CSV</button>
+            <button class="btn ghost" id="readcsv" disabled>Reading CSV</button>
+            <button class="btn ghost" id="notesmd" disabled>Notes as Markdown (zip)</button>
+            <button class="btn ghost" id="moodcsv" disabled>Mood CSV</button>
+            <button class="btn ghost" id="weightcsv" disabled>Weight and water CSV</button>
+            <button class="btn ghost" id="spendcsv" disabled>Spending CSV</button>
+            <button class="btn ghost" id="bookscsv" disabled>Books CSV</button>
+            <button class="btn ghost" id="alljson" disabled>Everything as JSON</button>
+        </div>
+    </section>
+
+    <div class="log" id="log" role="log" aria-live="polite"></div>
+
+    <h2>Wireless sync</h2>
+    <p>The planner, digest and inbox can also arrive over Wi-Fi. Put the same files (<code>planner.json</code>, <code>digest.json</code>, <code>inbox/index.json</code> and the article files) on any web address you control, and enter that address under Settings, Feed address, on the Kindle. Inkhome reads the feed first and falls back to the copy on the Kindle when offline.</p>
+
+    <footer>Inkhome is an independent project, not affiliated with or endorsed by Amazon.</footer>
+</div>
+<script type="module" src="assets/nav.js"></script>
+<script type="module">
+    import { $, h, connectBar, connected, readText, readJSON, writeJSON, remove, zip, download, parseBackup } from "./assets/kindle.js";
+    import { parseClippings, parseICS } from "./assets/parsers.js";
+
+    const log = (line) => { $("#log").textContent = line; };
+    const need = () => { if (!connected()) { log("Connect the Kindle first, or use the download button and copy the file into the Kindle's inkhome folder."); return false; } return true; };
+    const today = () => new Date().toISOString().slice(0, 10);
+
+    for (const b of document.querySelectorAll("[data-tab]")) b.addEventListener("click", () => {
+        for (const x of document.querySelectorAll("[data-tab]")) x.setAttribute("aria-selected", x === b);
+        for (const p of document.querySelectorAll("[data-pane]")) p.hidden = p.dataset.pane !== b.dataset.tab;
+        log("");
+    });
+
+    /* ------------------------------------------------- planner and digest */
+    const build = {
+        planner() {
+            const tasks = $("#planner").value.split("\n").map((l) => l.trim()).filter(Boolean).map((line, i) => {
+                const done = /^\[x\]\s*/i.test(line), due = (/@(\d{4}-\d{2}-\d{2})/.exec(line) || [])[1] || "";
+                const text = line.replace(/^\[[x ]\]\s*/i, "").replace(/\s*@\d{4}-\d{2}-\d{2}/, "").trim();
+                // The id is derived from the text so a task keeps its tick on the Kindle between syncs.
+                return { id: [...text].reduce((a, c) => (a * 31 + c.codePointAt(0)) >>> 0, 7).toString(36), text, due, done };
+            });
+            return { updated: today(), tasks };
+        },
+        digest() {
+            const sections = [];
+            for (const raw of $("#digest").value.split("\n")) {
+                const line = raw.trim();
+                if (!line) continue;
+                if (line.startsWith("#")) sections.push({ title: line.replace(/^#+\s*/, ""), items: [] });
+                else { if (!sections.length) sections.push({ title: "Today", items: [] }); sections[sections.length - 1].items.push(line.replace(/^[-*]\s*/, "")); }
+            }
+            return { title: $("#dtitle").value || "Digest", date: today(), sections };
+        },
+    };
+    for (const b of document.querySelectorAll("[data-save]")) b.addEventListener("click", async () => {
+        if (!need()) return;
+        const kind = b.dataset.save, doc = build[kind]();
+        await writeJSON(`inkhome/${kind}.json`, doc);
+        log(kind === "planner" ? `Saved ${doc.tasks.length} task${doc.tasks.length === 1 ? "" : "s"}. On the Kindle, open Planner and press Sync.` : `Saved ${doc.sections.length} section${doc.sections.length === 1 ? "" : "s"}. Open Digest on the Kindle to read them.`);
+    });
+    for (const b of document.querySelectorAll("[data-download]")) b.addEventListener("click", () => download(new Blob([JSON.stringify(build[b.dataset.download](), null, 1)]), b.dataset.download + ".json"));
+
+    /* -------------------------------------------------------------- inbox */
+    function article() {
+        const title = $("#atitle").value.trim(), text = $("#atext").value.trim();
+        if (!title || !text) { log("Give the article a title and some text."); return null; }
+        const paragraphs = text.split(/\n\s*\n|\n/).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean);
+        const id = "a" + Date.now().toString(36), words = text.split(/\s+/).length;
+        return { entry: { id, title, source: $("#asource").value.trim(), added: today(), minutes: Math.max(1, Math.round(words / 230)), file: id + ".json" }, body: { title, source: $("#asource").value.trim(), paragraphs } };
+    }
+    async function paintInbox() {
+        const index = connected() ? await readJSON("inkhome/inbox/index.json", { articles: [] }) : { articles: [] };
+        $("#articles").replaceChildren(...(index.articles.length ? index.articles.map((a) => h("tr", {}, h("td", {}, a.title), h("td", { class: "soft" }, `${a.source || ""} · ${a.minutes} min · ${a.added}`),
+            h("td", {}, h("button", { class: "btn ghost", onclick: async () => {
+                index.articles = index.articles.filter((x) => x.id !== a.id);
+                await remove("inkhome/inbox/" + a.file);
+                await writeJSON("inkhome/inbox/index.json", index);
+                paintInbox();
+            } }, "Remove")))) : [h("tr", {}, h("td", { class: "soft" }, connected() ? "The inbox is empty." : "Connect the Kindle to see its inbox."))]));
+    }
+    $("#addarticle").addEventListener("click", async () => {
+        if (!need()) return;
+        const a = article();
+        if (!a) return;
+        const index = await readJSON("inkhome/inbox/index.json", { articles: [] });
+        index.articles.unshift(a.entry);
+        await writeJSON("inkhome/inbox/" + a.entry.file, a.body);
+        await writeJSON("inkhome/inbox/index.json", index);
+        $("#atitle").value = $("#atext").value = $("#asource").value = "";
+        log(`“${a.entry.title}” is in the inbox (${a.entry.minutes} min read).`);
+        paintInbox();
+    });
+    $("#dlarticle").addEventListener("click", () => {
+        const a = article();
+        if (!a) return;
+        download(zip([{ path: "inkhome/inbox/" + a.entry.file, data: JSON.stringify(a.body) }, { path: "inkhome/inbox/index.json", data: JSON.stringify({ articles: [a.entry] }) }]), "inkhome-inbox.zip");
+        log("Unzip and copy the inkhome folder onto the Kindle. This replaces the inbox list with this one article.");
+    });
+
+    /* -------------------------------------------------------------- decks */
+    function deck() {
+        const name = $("#deckname").value.trim();
+        const cards = $("#deck").value.split("\n").map((l) => l.split(/\t|,|，/).map((p) => p.trim())).filter((p) => p.length >= 2 && p[0]).map((p) => [p[0], p.length > 2 ? p[1] : "", p.length > 2 ? p[2] : p[1], p[3] || "", p[4] || ""]);
+        if (!name || !cards.length) { log("Give the deck a name and at least one card with a front and a meaning."); return null; }
+        return { id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "deck" + Date.now().toString(36), name, cards };
+    }
+    async function paintDecks() {
+        const doc = connected() ? await readJSON("inkhome/decks.json", { decks: [] }) : { decks: [] };
+        $("#decklist").replaceChildren(...(doc.decks.length ? doc.decks.map((d) => h("tr", {}, h("td", {}, d.name), h("td", { class: "soft" }, `${d.cards.length} card${d.cards.length === 1 ? "" : "s"}`),
+            h("td", {}, h("button", { class: "btn ghost", onclick: async () => { doc.decks = doc.decks.filter((x) => x.id !== d.id); await writeJSON("inkhome/decks.json", doc); paintDecks(); } }, "Remove")))) : [h("tr", {}, h("td", { class: "soft" }, connected() ? "No custom decks yet." : "Connect the Kindle to see its decks."))]));
+    }
+    $("#adddeck").addEventListener("click", async () => {
+        if (!need()) return;
+        const d = deck();
+        if (!d) return;
+        const doc = await readJSON("inkhome/decks.json", { decks: [] });
+        doc.decks = doc.decks.filter((x) => x.id !== d.id).concat(d);
+        await writeJSON("inkhome/decks.json", doc);
+        log(`“${d.name}” saved with ${d.cards.length} cards. On the Kindle, open Flashcards and press “Load decks from Inkhome folder”.`);
+        paintDecks();
+    });
+    $("#dldeck").addEventListener("click", () => { const d = deck(); if (d) download(new Blob([JSON.stringify({ decks: [d] }, null, 1)]), "decks.json"); });
+
+    /* ------------------------------------------------------------- export */
+    let backup = null;
+    const n = (count, one, many = one + "s") => `${count} ${count === 1 ? one : many}`;
+    const csv = (rows) => rows.map((r) => r.map((c) => (/[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c)).join(",")).join("\n") + "\n";
+    function useBackup(text) {
+        backup = parseBackup(text);
+        const j = backup.journal || {}, habits = backup.habits || [], days = Object.keys(backup.habitlog || {}).length;
+        const s = $("#summary");
+        s.hidden = false;
+        s.replaceChildren(h("h3", {}, "In this backup"), h("ul", {},
+            h("li", {}, n(Object.keys(j).length, "journal entry", "journal entries")), h("li", {}, `${n(habits.length, "habit")} tracked over ${n(days, "day")}`),
+            h("li", {}, n((backup.tasks || []).length, "task")), h("li", {}, `${n(Object.keys(backup.readlog || {}).length, "day")} of reading logged by hand`)));
+        for (const id of ["mdone", "mddaily", "habitscsv", "readcsv", "notesmd", "moodcsv", "weightcsv", "spendcsv", "bookscsv", "alljson"]) $("#" + id).disabled = false;
+        log("Backup loaded.");
+    }
+    $("#loadbackup").addEventListener("click", async () => {
+        if (!need()) return;
+        const t = await readText("inkhome/backup/state.txt");
+        if (t) useBackup(t); else log("No backup on this Kindle yet. Open Inkhome from the library once, then plug the Kindle in again.");
+    });
+    $("#backupfile").addEventListener("change", async (e) => { if (e.target.files[0]) useBackup(await e.target.files[0].text()); });
+    const entries = () => Object.entries(backup.journal || {}).sort(([a], [b]) => a.localeCompare(b));
+    $("#mdone").addEventListener("click", () => download(new Blob(["# Journal\n\n" + entries().map(([d, t]) => `## ${d}\n\n${t}\n`).join("\n")]), "journal.md"));
+    $("#mddaily").addEventListener("click", () => download(zip(entries().map(([d, t]) => ({ path: `journal/${d}.md`, data: `---\ndate: ${d}\ntags: [journal, inkhome]\n---\n\n${t}\n` }))), "journal-daily-notes.zip"));
+    $("#habitscsv").addEventListener("click", () => {
+        const habits = backup.habits || [], log2 = backup.habitlog || {};
+        download(new Blob([csv([["date", ...habits.map((x) => x.name)], ...Object.keys(log2).sort().map((d) => [d, ...habits.map((x) => (log2[d][x.id] ? 1 : 0))])])]), "habits.csv");
+    });
+    $("#readcsv").addEventListener("click", () => {
+        const manual = backup.readlog || {}, auto = backup.readauto || {}, days = [...new Set([...Object.keys(manual), ...Object.keys(auto)])].sort();
+        download(new Blob([csv([["date", "minutes", "pages"], ...days.map((d) => [d, (manual[d]?.min || 0) + (auto[d]?.min || 0), (manual[d]?.pages || 0) + (auto[d]?.pages || 0)])])]), "reading.csv");
+    });
+
+    const safeName = (s) => s.replace(/[\\/:*?"<>|#^\[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Untitled";
+    $("#notesmd").addEventListener("click", () => download(zip((backup.notes || []).map((nt, i) => ({ path: `notes/${safeName(nt.text.split("\n")[0])}${i ? " " + (i + 1) : ""}.md`, data: `---\nupdated: ${nt.updated}\ntags: [inkhome]\n---\n\n${nt.text}\n` }))), "inkhome-notes.zip"));
+    $("#moodcsv").addEventListener("click", () => download(new Blob([csv([["date", "mood (1-5)"], ...Object.entries(backup.mood || {}).sort()])]), "mood.csv"));
+    $("#weightcsv").addEventListener("click", () => {
+        const w = backup.weight || {}, water = backup.water || {}, days = [...new Set([...Object.keys(w), ...Object.keys(water)])].sort();
+        download(new Blob([csv([["date", `weight (${(backup.bodycfg || {}).unit || "kg"})`, "glasses of water"], ...days.map((d) => [d, w[d] ?? "", water[d] ?? ""])])]), "body.csv");
+    });
+    $("#spendcsv").addEventListener("click", () => download(new Blob([csv([["date", "amount", "category"], ...(backup.spend || []).map((s) => [s.date, s.amount, s.cat]).reverse()])]), "spending.csv"));
+    $("#bookscsv").addEventListener("click", () => download(new Blob([csv([["title", "author", "status", "finished", "rating"], ...(backup.books || []).map((b) => [b.title, b.author || "", b.status, b.finished || "", b.rating || ""])])]), "books.csv"));
+    $("#alljson").addEventListener("click", () => download(new Blob([JSON.stringify(Object.fromEntries(Object.entries(backup).filter(([k]) => !k.startsWith("cache."))), null, 1)]), "inkhome-data.json"));
+
+    /* ----------------------------------------------------------- calendar */
+    let calendar = null;
+    $("#ics").addEventListener("change", async (e) => {
+        if (!e.target.files[0]) return;
+        const events = parseICS(await e.target.files[0].text());
+        calendar = { updated: today(), events };
+        const upcoming = events.filter((ev) => ev.date >= today()).slice(0, 6);
+        const s = $("#calsummary");
+        s.hidden = false;
+        s.replaceChildren(h("h3", {}, `${n(events.length, "event")} found`), events.length ? h("ul", {}, upcoming.map((ev) => h("li", {}, `${ev.date} ${ev.time || "all day"} · ${ev.title}`))) : h("p", {}, "No events between a week ago and a year from now were found in that file."));
+        $("#savecal").disabled = $("#dlcal").disabled = !events.length;
+    });
+    $("#savecal").addEventListener("click", async () => { if (!need()) return; await writeJSON("inkhome/calendar.json", calendar); $("#autodigest").disabled = false; log(`Saved ${n(calendar.events.length, "event")}. Open Calendar on the Kindle to see them.`); });
+    $("#dlcal").addEventListener("click", () => download(new Blob([JSON.stringify(calendar)]), "calendar.json"));
+    $("#autodigest").addEventListener("click", async () => {
+        if (!need()) return;
+        const cal = calendar || await readJSON("inkhome/calendar.json", { events: [] }), plan = await readJSON("inkhome/planner.json", { tasks: [] });
+        const todays = cal.events.filter((ev) => ev.date === today()).map((ev) => `${ev.time || "All day"} ${ev.title}`), tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+        const sections = [{ title: "Today", items: todays.length ? todays : ["Nothing in the calendar"] }];
+        const next = cal.events.filter((ev) => ev.date === tomorrow).map((ev) => `${ev.time || "All day"} ${ev.title}`);
+        if (next.length) sections.push({ title: "Tomorrow", items: next });
+        const open = plan.tasks.filter((t) => !t.done).map((t) => t.text + (t.due ? ` (due ${t.due})` : ""));
+        if (open.length) sections.push({ title: "Tasks", items: open });
+        await writeJSON("inkhome/digest.json", { title: "Morning digest", date: today(), sections });
+        log(`Digest built: ${n(todays.length, "event")} today, ${n(open.length, "open task")}. Open Digest on the Kindle.`);
+    });
+
+    /* --------------------------------------------------------- highlights */
+    let clips = null;
+    function useClips(text) {
+        clips = parseClippings(text);
+        const byBook = new Map();
+        for (const c of clips) byBook.set(c.book, (byBook.get(c.book) || 0) + 1);
+        const s = $("#clipsummary");
+        s.hidden = false;
+        s.replaceChildren(h("h3", {}, `${n(clips.length, "highlight")} from ${n(byBook.size, "book")}`), h("ul", {}, [...byBook].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([b, c]) => h("li", {}, `${b} · ${c}`))));
+        for (const id of ["sendclips", "clipsbybook", "clipsone"]) $("#" + id).disabled = !clips.length;
+        log(clips.length ? "Clippings read." : "No highlights were found in that file.");
+    }
+    $("#readclips").addEventListener("click", async () => {
+        if (!need()) return;
+        const t = await readText("documents/My Clippings.txt");
+        if (t) useClips(t); else log("This Kindle has no My Clippings.txt yet. It appears after your first highlight.");
+    });
+    $("#clipfile").addEventListener("change", async (e) => { if (e.target.files[0]) useClips(await e.target.files[0].text()); });
+    $("#sendclips").addEventListener("click", async () => {
+        if (!need()) return;
+        const items = clips.filter((c) => c.type === "highlight" && c.text.length >= 20 && c.text.length <= 700).slice(-2000).map((c) => ({ text: c.text, book: c.book, author: c.author }));
+        await writeJSON("inkhome/highlights.json", { updated: today(), items });
+        log(`Sent ${n(items.length, "highlight")}. Open Highlights on the Kindle for today's.`);
+    });
+    const bookMd = (book, list) => `# ${book}\n\n${list[0].author ? `*${list[0].author}*\n\n` : ""}` + list.map((c) => `> ${c.text.replace(/\n/g, "\n> ")}\n\n${c.type === "note" ? "Note" : "Highlight"}${c.page ? `, page ${c.page}` : ""}${c.location ? `, location ${c.location}` : ""}${c.added ? ` · ${c.added}` : ""}\n`).join("\n");
+    const grouped = () => { const m = new Map(); for (const c of clips) { if (!m.has(c.book)) m.set(c.book, []); m.get(c.book).push(c); } return m; };
+    $("#clipsbybook").addEventListener("click", () => download(zip([...grouped()].map(([b, list]) => ({ path: `highlights/${safeName(b)}.md`, data: bookMd(b, list) }))), "kindle-highlights.zip"));
+    $("#clipsone").addEventListener("click", () => download(new Blob([[...grouped()].map(([b, list]) => bookMd(b, list)).join("\n---\n\n")]), "kindle-highlights.md"));
+
+    connectBar($("#conn"), async () => {
+        const p = await readJSON("inkhome/planner.json");
+        if (p?.tasks) $("#planner").value = p.tasks.map((t) => (t.done ? "[x] " : "") + t.text + (t.due ? " @" + t.due : "")).join("\n");
+        const d = await readJSON("inkhome/digest.json");
+        if (d?.sections) { $("#dtitle").value = d.title || "Digest"; $("#digest").value = d.sections.map((s) => `# ${s.title}\n${s.items.join("\n")}`).join("\n\n"); }
+        paintInbox(); paintDecks();
+        $("#autodigest").disabled = false;
+        log("Loaded what is on the Kindle.");
+    });
+    paintInbox(); paintDecks();
+</script>
+</body>
+</html>

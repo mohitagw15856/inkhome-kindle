@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Wallpaper Studio · Inkhome for Kindle</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<div class="wrap">
+    <nav class="nav" aria-label="Main" id="nav"></nav>
+
+    <h1>Wallpaper Studio</h1>
+    <p class="lede">Turn any picture into a Kindle sleep-screen wallpaper, or generate one. The preview shows exactly what the e-ink screen will: 16 shades of grey at the Kindle's own resolution.</p>
+
+    <div class="studio">
+        <div>
+            <canvas id="view" width="1072" height="1448" aria-label="Wallpaper preview"></canvas>
+            <p class="soft" id="dims"></p>
+        </div>
+        <div>
+            <label for="model">Kindle screen</label>
+            <select id="model"></select>
+
+            <div class="tabs" role="tablist">
+                <button role="tab" data-tab="photo" aria-selected="true">Your picture</button>
+                <button role="tab" data-tab="made" aria-selected="false">Generated</button>
+                <button role="tab" data-tab="packs" aria-selected="false">Packs</button>
+            </div>
+
+            <div data-pane="photo">
+                <label for="file">Picture</label>
+                <input id="file" type="file" accept="image/*">
+                <label for="zoom">Zoom</label><input id="zoom" type="range" min="1" max="4" step="0.01" value="1">
+                <p class="soft">Drag the preview to move the picture.</p>
+                <label for="bright">Brightness</label><input id="bright" type="range" min="-80" max="80" value="0">
+                <label for="contrast">Contrast</label><input id="contrast" type="range" min="-80" max="120" value="20">
+                <label for="dither">Shading</label>
+                <select id="dither">
+                    <option value="fs">Smooth (Floyd–Steinberg)</option>
+                    <option value="atkinson">Crisp (Atkinson)</option>
+                    <option value="none">Flat (no dithering)</option>
+                </select>
+            </div>
+
+            <div data-pane="made" hidden>
+                <label for="kind">Wallpaper</label>
+                <select id="kind">
+                    <option value="year">Year progress</option>
+                    <option value="moon">Moon phase</option>
+                    <option value="word">Mandarin word</option>
+                    <option value="quote">Quote</option>
+                    <option value="calendar">Month calendar</option>
+                    <option value="art">Pattern</option>
+                    <option value="habits">Habit board</option>
+                    <option value="countdown">Countdown</option>
+                    <option value="reading">Currently reading</option>
+                </select>
+                <div data-for="year moon calendar habits"><label for="date">Date</label><input id="date" type="date"></div>
+                <div data-for="countdown">
+                    <label for="cname">Counting down to</label><input id="cname" type="text" value="New Year">
+                    <label for="cdate">On</label><input id="cdate" type="date">
+                    <p class="soft">The number is fixed when you make the wallpaper, so remake it now and then, or make a few for the coming days.</p>
+                </div>
+                <div data-for="reading">
+                    <label for="cover">Cover picture</label><input id="cover" type="file" accept="image/*">
+                    <label for="btitle">Title</label><input id="btitle" type="text" placeholder="Book title">
+                </div>
+                <div data-for="word"><label for="word">Word</label><select id="word"></select></div>
+                <div data-for="quote">
+                    <label for="qtext">Quote</label><textarea id="qtext" style="min-height:90px;font-family:inherit"></textarea>
+                    <label for="qauthor">Author</label><input id="qauthor" type="text">
+                    <label class="check" style="margin-top:10px"><input type="checkbox" id="qdark"><div><b>White on black</b></div></label>
+                </div>
+                <div data-for="art">
+                    <label for="style">Style</label><select id="style"></select>
+                    <div class="btns"><button class="btn ghost" id="shuffle">Another one</button></div>
+                </div>
+                <div data-for="habits">
+                    <p class="soft">Reads the backup Inkhome writes each time it is opened, so the board is as fresh as the last time you opened Inkhome before plugging in.</p>
+                    <div class="btns"><button class="btn ghost" id="loadhabits">Load my habits from the Kindle</button></div>
+                    <p class="soft" id="habitnote"></p>
+                </div>
+            </div>
+
+            <div data-pane="packs" hidden>
+                <p>Adds a whole set at once. The Kindle shows sleep-screen pictures in order, one per sleep.</p>
+                <div class="btns">
+                    <button class="btn ghost" data-pack="art">12 patterns</button>
+                    <button class="btn ghost" data-pack="quotes">10 quotes</button>
+                    <button class="btn ghost" data-pack="words">30 Mandarin words</button>
+                    <button class="btn ghost" data-pack="months">12 month calendars</button>
+                    <button class="btn ghost" data-pack="moons">Next 8 moon phases</button>
+                </div>
+            </div>
+
+            <div class="btns"><button class="btn" id="add">Add to my set</button></div>
+        </div>
+    </div>
+
+    <h2>My set <span class="soft" id="count"></span></h2>
+    <div class="queue" id="queue"></div>
+    <div id="conn"></div>
+    <div class="btns">
+        <button class="btn" id="send" disabled>Send set to Kindle</button>
+        <button class="btn ghost" id="zip" disabled>Download set as zip</button>
+        <label class="check" style="margin:0"><input type="checkbox" id="replace" checked><div><b>Replace the wallpapers already on the Kindle</b><span>Untick to add these after the existing ones.</span></div></label>
+    </div>
+    <div class="log" id="log" role="log" aria-live="polite"></div>
+    <p class="note">Wallpapers are written to the <code>screensaver</code> folder as <code>bg_ss00.png</code>, <code>bg_ss01.png</code> and so on. The Kindle only shows them if it has no lock-screen ads and has a custom-screensaver mod installed (available in the KindleForge app store on a jailbroken Kindle). With the zip, copy the <code>screensaver</code> and <code>inkhome</code> folders to the top level of the Kindle drive.</p>
+
+    <footer>Inkhome is an independent project, not affiliated with or endorsed by Amazon.</footer>
+</div>
+<script src="bundle/files/documents/inkhome/js/decks.js"></script>
+<script type="module" src="assets/nav.js"></script>
+<script type="module">
+    import { $, h, connectBar, connected, writeFile, readText, readJSON, writeJSON, list, remove, zip, download, grayPng, parseBackup } from "./assets/kindle.js";
+    import { MODELS } from "./assets/checker.js";
+    import * as wp from "./assets/wallpaper.js";
+
+    const view = $("#view"), ctx = view.getContext("2d", { willReadFrequently: true });
+    const state = { tab: "photo", img: null, panX: 0, panY: 0, seed: 1, habits: null, set: [] };
+    const cards = (window.INK_DECKS ? [...INK_DECKS.hsk1.cards, ...INK_DECKS.hsk2.cards] : [["学", "xué", "to learn", "我学中文。", "I learn Chinese."]]);
+    const log = (line) => { $("#log").textContent += line + "\n"; };
+
+    $("#model").append(...MODELS.map((m) => h("option", { value: m.id }, `${m.name} · ${m.w}×${m.h}`)));
+    $("#word").append(...cards.map((c, i) => h("option", { value: i }, `${c[0]} · ${c[2]}`)));
+    $("#style").append(...wp.ART_STYLES.map((s) => h("option", {}, s)));
+    $("#date").valueAsDate = new Date();
+    $("#qtext").value = wp.QUOTES[0][0]; $("#qauthor").value = wp.QUOTES[0][1];
+
+    const size = () => { const m = MODELS.find((x) => x.id === $("#model").value); return [m.w, m.h]; };
+    const pickedDate = () => { const v = $("#date").value; return v ? new Date(v + "T12:00:00") : new Date(); };
+
+    /** Describe what the controls currently ask for: {label, draw(ctx,W,H), dither}. */
+    function current() {
+        if (state.tab === "photo") {
+            if (!state.img) return { label: "Empty", dither: "none", draw: (c, W, H) => { c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.fillStyle = "#666"; c.textAlign = "center"; c.font = `${W * 0.045}px Georgia, serif`; c.fillText("Choose a picture to begin", W / 2, H / 2); } };
+            const opts = { zoom: +$("#zoom").value, panX: state.panX, panY: state.panY };
+            return { label: state.name || "Picture", dither: $("#dither").value, brightness: +$("#bright").value, contrast: +$("#contrast").value, draw: (c, W, H) => wp.photo(c, W, H, state.img, opts) };
+        }
+        const kind = $("#kind").value, d = pickedDate();
+        if (kind === "year") return { label: "Year progress", draw: (c, W, H) => wp.yearProgress(c, W, H, d) };
+        if (kind === "moon") return { label: "Moon", draw: (c, W, H) => wp.moon(c, W, H, d) };
+        if (kind === "word") { const card = cards[+$("#word").value]; return { label: card[0], draw: (c, W, H) => wp.mandarin(c, W, H, card) }; }
+        if (kind === "quote") { const t = $("#qtext").value, a = $("#qauthor").value, dark = $("#qdark").checked; return { label: a || "Quote", draw: (c, W, H) => wp.quote(c, W, H, t, a, dark) }; }
+        if (kind === "calendar") return { label: "Calendar", draw: (c, W, H) => wp.calendar(c, W, H, d) };
+        if (kind === "countdown") { const name = $("#cname").value, v = $("#cdate").value, target = v ? new Date(v + "T12:00:00") : new Date(); return { label: name || "Countdown", draw: (c, W, H) => wp.countdown(c, W, H, name, target) }; }
+        if (kind === "reading") { const title = $("#btitle").value, cover = state.cover; return { label: title || "Reading", dither: cover ? "fs" : "none", draw: (c, W, H) => wp.reading(c, W, H, cover, title) }; }
+        if (kind === "habits") { const s = state.habits || { habits: [], habitlog: {} }; return { label: "Habits", draw: (c, W, H) => wp.habitBoard(c, W, H, s, d) }; }
+        const style = $("#style").value, seed = state.seed;
+        return { label: style, draw: (c, W, H) => wp.art(c, W, H, seed, style) };
+    }
+
+    /** Draw a spec on a canvas and return its 16-grey pixels. */
+    function renderTo(canvas, c, spec) {
+        const [W, H] = size();
+        if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.textBaseline = "alphabetic";
+        spec.draw(c, W, H);
+        const gray = wp.toGray(c.getImageData(0, 0, W, H), { dither: spec.dither || "none", brightness: spec.brightness || 0, contrast: spec.contrast || 0 });
+        wp.showGray(c, gray, W, H);
+        return { gray, W, H };
+    }
+    let queued = false;
+    function refresh() {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => {
+            queued = false;
+            const { W, H } = renderTo(view, ctx, current());
+            $("#dims").textContent = `${W} × ${H} pixels, 16 greys`;
+        });
+    }
+
+    function thumb(canvas) {
+        const t = document.createElement("canvas");
+        t.width = 160; t.height = Math.round(160 * canvas.height / canvas.width);
+        t.getContext("2d").drawImage(canvas, 0, 0, t.width, t.height);
+        return t.toDataURL("image/png");
+    }
+    async function addSpec(spec, canvas = view, c = ctx) {
+        const { gray, W, H } = renderTo(canvas, c, spec);
+        state.set.push({ label: spec.label, png: await grayPng(W, H, gray), thumb: thumb(canvas) });
+    }
+    function paintSet() {
+        $("#count").textContent = state.set.length ? `(${state.set.length})` : "";
+        $("#queue").replaceChildren(...state.set.map((item, i) => h("figure", {},
+            h("img", { src: item.thumb, alt: item.label }),
+            h("button", { "aria-label": `Remove ${item.label}`, onclick: () => { state.set.splice(i, 1); paintSet(); } }, "×"),
+            h("figcaption", {}, item.label))));
+        if (!state.set.length) $("#queue").append(h("p", { class: "soft" }, "Nothing yet. Add the wallpaper above, or a pack."));
+        $("#zip").disabled = !state.set.length;
+        $("#send").disabled = !state.set.length || !connected();
+    }
+
+    /* ---------------------------------------------------------- controls */
+    for (const b of document.querySelectorAll("[data-tab]")) b.addEventListener("click", () => {
+        state.tab = b.dataset.tab;
+        for (const x of document.querySelectorAll("[data-tab]")) x.setAttribute("aria-selected", x === b);
+        for (const p of document.querySelectorAll("[data-pane]")) p.hidden = p.dataset.pane !== state.tab;
+        $("#add").hidden = state.tab === "packs";
+        refresh();
+    });
+    function showKind() {
+        for (const el of document.querySelectorAll("[data-for]")) el.hidden = !el.dataset.for.split(" ").includes($("#kind").value);
+    }
+    $("#kind").addEventListener("input", () => { showKind(); refresh(); });
+    showKind();
+    for (const id of ["model", "zoom", "bright", "contrast", "dither", "date", "word", "qtext", "qauthor", "qdark", "style", "cname", "cdate", "btitle"]) $("#" + id).addEventListener("input", refresh);
+    $("#cdate").value = `${new Date().getFullYear() + 1}-01-01`;
+    $("#cover").addEventListener("change", async (e) => {
+        if (!e.target.files[0]) return;
+        try { state.cover = await createImageBitmap(e.target.files[0]); if (!$("#btitle").value) $("#btitle").value = e.target.files[0].name.replace(/\.[^.]+$/, ""); refresh(); } catch { log("That file could not be read as a picture."); }
+    });
+    $("#shuffle").addEventListener("click", () => { state.seed = Math.floor(Math.random() * 1e9); refresh(); });
+    $("#file").addEventListener("change", async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        try {
+            state.img = await createImageBitmap(f);
+            state.name = f.name.replace(/\.[^.]+$/, "");
+            state.panX = state.panY = 0; $("#zoom").value = 1;
+            refresh();
+        } catch { log("That file could not be read as a picture."); }
+    });
+    let drag = null;
+    view.addEventListener("pointerdown", (e) => { if (state.tab === "photo" && state.img) { drag = { x: e.clientX, y: e.clientY, px: state.panX, py: state.panY }; view.setPointerCapture(e.pointerId); } });
+    view.addEventListener("pointermove", (e) => {
+        if (!drag) return;
+        const r = view.getBoundingClientRect(), k = 2 / Math.max(0.2, +$("#zoom").value);
+        state.panX = Math.max(-1, Math.min(1, drag.px + (e.clientX - drag.x) / r.width * k));
+        state.panY = Math.max(-1, Math.min(1, drag.py + (e.clientY - drag.y) / r.height * k));
+        refresh();
+    });
+    view.addEventListener("pointerup", () => { drag = null; });
+
+    $("#add").addEventListener("click", async () => {
+        if (state.tab === "photo" && !state.img) { log("Choose a picture first."); return; }
+        await addSpec(current());
+        paintSet();
+    });
+
+    $("#loadhabits").addEventListener("click", async () => {
+        if (!connected()) { $("#habitnote").textContent = "Connect the Kindle first, using the button further down the page."; return; }
+        const t = await readText("inkhome/backup/state.txt");
+        if (!t) { $("#habitnote").textContent = "No backup found. Open Inkhome on the Kindle once, then plug it in again."; return; }
+        state.habits = parseBackup(t);
+        $("#habitnote").textContent = `Loaded ${(state.habits.habits || []).length} habits.`;
+        refresh();
+    });
+
+    for (const b of document.querySelectorAll("[data-pack]")) b.addEventListener("click", async () => {
+        const off = document.createElement("canvas"), oc = off.getContext("2d", { willReadFrequently: true }), now = new Date();
+        let specs = [];
+        if (b.dataset.pack === "art") specs = Array.from({ length: 12 }, (_, i) => { const style = wp.ART_STYLES[i % wp.ART_STYLES.length], seed = Math.floor(Math.random() * 1e9); return { label: style, draw: (c, W, H) => wp.art(c, W, H, seed, style) }; });
+        if (b.dataset.pack === "quotes") specs = wp.QUOTES.map(([t, a], i) => ({ label: a, draw: (c, W, H) => wp.quote(c, W, H, t, a, i % 2 === 1) }));
+        if (b.dataset.pack === "words") { const start = Math.floor(Math.random() * cards.length); specs = Array.from({ length: 30 }, (_, i) => { const card = cards[(start + i) % cards.length]; return { label: card[0], draw: (c, W, H) => wp.mandarin(c, W, H, card) }; }); }
+        if (b.dataset.pack === "months") specs = Array.from({ length: 12 }, (_, i) => { const day = i ? new Date(now.getFullYear(), now.getMonth() + i, 1) : now; return { label: day.toLocaleString("en", { month: "short", year: "numeric" }), draw: (c, W, H) => wp.calendar(c, W, H, day) }; });
+        if (b.dataset.pack === "moons") specs = Array.from({ length: 8 }, (_, i) => { const d = new Date(now.getTime() + i * 29.530588853 / 8 * 864e5); return { label: wp.moonPhase(d).name, draw: (c, W, H) => wp.moon(c, W, H, d) }; });
+        b.disabled = true;
+        for (const s of specs) { await addSpec(s, off, oc); paintSet(); await new Promise((r) => setTimeout(r)); }
+        b.disabled = false;
+    });
+
+    /* ------------------------------------------------------------ output */
+    const name = (i) => `bg_ss${String(i).padStart(2, "0")}.png`;
+    connectBar($("#conn"), () => paintSet());
+
+    $("#send").addEventListener("click", async () => {
+        $("#log").textContent = "";
+        try {
+            const existing = (await list("screensaver")).filter((n) => /^bg_ss\d+\.png$/i.test(n));
+            let index = await readJSON("inkhome/wallpapers.json", { files: [] }), startAt = 0;
+            if ($("#replace").checked) {
+                for (const n of existing) await remove("screensaver/" + n);
+                index = { files: [] };
+                if (existing.length) log(`Removed ${existing.length} wallpapers that were on the Kindle.`);
+            } else startAt = existing.reduce((m, n) => Math.max(m, +/\d+/.exec(n)[0] + 1), 0);
+            for (let i = 0; i < state.set.length; i++) {
+                await writeFile("screensaver/" + name(startAt + i), state.set[i].png);
+                index.files.push({ file: name(startAt + i), label: state.set[i].label });
+            }
+            index.updated = new Date().toISOString().slice(0, 10);
+            await writeJSON("inkhome/wallpapers.json", index);
+            log(`Sent ${state.set.length} wallpaper${state.set.length === 1 ? "" : "s"}. The Kindle now has ${index.files.length}. Eject it before unplugging.`);
+        } catch (err) { log("Could not write to the Kindle: " + err.message); }
+    });
+    $("#zip").addEventListener("click", () => {
+        const files = state.set.map((item, i) => ({ path: "screensaver/" + name(i), data: item.png }));
+        files.push({ path: "inkhome/wallpapers.json", data: JSON.stringify({ updated: new Date().toISOString().slice(0, 10), files: state.set.map((item, i) => ({ file: name(i), label: item.label })) }) });
+        download(zip(files), "inkhome-wallpapers.zip");
+    });
+
+    paintSet();
+    refresh();
+</script>
+</body>
+</html>

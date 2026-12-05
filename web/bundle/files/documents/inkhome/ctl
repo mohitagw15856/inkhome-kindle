@@ -1,0 +1,142 @@
+#!/bin/sh
+# Inkhome control script. Run as: sh /mnt/us/documents/inkhome/ctl <command>
+# Commands: launch | backup | update | uninstall | awake-on | awake-off
+#
+# Everything is inside functions and the last line runs main, so the shell has
+# read the whole file before an update replaces it.
+
+# INKHOME_ROOT is empty on a Kindle. The test suite sets it to a folder that
+# stands in for the Kindle's filesystem.
+ROOT="${INKHOME_ROOT:-}"
+US="$ROOT/mnt/us"
+SRC="$US/documents/inkhome"
+TARGET="$ROOT/var/local/mesquite/inkhome"
+DATA="$US/inkhome"
+DB="$ROOT/var/local/appreg.db"
+APP_ID="com.inkhome.kindle"
+
+say() {
+    # Clear a band at the top of the screen and print one line there.
+    eips 1 1 "                                                  " >/dev/null 2>&1
+    eips 1 1 "Inkhome: $1" >/dev/null 2>&1
+    echo "Inkhome: $1"
+}
+
+fail() {
+    say "$1"
+    exit 1
+}
+
+# Save everything the app keeps in localStorage to USB storage, as
+# key|hex|type lines. Never replaces a backup with an empty one.
+backup() {
+    mkdir -p "$DATA/backup" || return 0
+    NEW="$DATA/backup/state.new"
+    : > "$NEW"
+    for f in $(find "$ROOT/var/local" -name '*.localstorage' 2>/dev/null); do
+        ENC=$(sqlite3 "$f" "PRAGMA encoding;" 2>/dev/null)
+        ROWS=$(sqlite3 "$f" "SELECT key || '|' || hex(value) || '|' || typeof(value) FROM ItemTable WHERE key LIKE 'inkhome.%';" 2>/dev/null)
+        if [ -n "$ROWS" ]; then
+            echo "#encoding=$ENC" >> "$NEW"
+            echo "$ROWS" >> "$NEW"
+        fi
+    done
+    if [ -s "$NEW" ]; then
+        if [ -f "$DATA/backup/state.txt" ]; then
+            OLD_SIZE=$(wc -c < "$DATA/backup/state.txt")
+            NEW_SIZE=$(wc -c < "$NEW")
+            # A much smaller backup usually means the app was reset: keep the old one too.
+            if [ "$NEW_SIZE" -lt $((OLD_SIZE / 2)) ]; then
+                cp "$DATA/backup/state.txt" "$DATA/backup/state.prev.txt"
+            fi
+        fi
+        mv "$NEW" "$DATA/backup/state.txt"
+    else
+        rm -f "$NEW"
+    fi
+}
+
+# Daily reading totals from KOReader's statistics, for the Reading app.
+readstats() {
+    KDB="$US/koreader/settings/statistics.sqlite3"
+    [ -f "$KDB" ] || return 0
+    ROWS=$(sqlite3 "$KDB" "SELECT '{\"date\":\"' || date(start_time,'unixepoch','localtime') || '\",\"seconds\":' || sum(duration) || ',\"pages\":' || count(DISTINCT id_book || '-' || page) || '}' FROM page_stat_data GROUP BY date(start_time,'unixepoch','localtime') ORDER BY 1 DESC LIMIT 400;" 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+    [ -n "$ROWS" ] && echo "{\"days\":[$ROWS]}" > "$DATA/readstats.json"
+    return 0
+}
+
+install_app() {
+    [ -f "$SRC/config.xml" ] || fail "app files missing in documents/inkhome"
+    command -v sqlite3 >/dev/null 2>&1 || fail "sqlite3 not found on this Kindle"
+    # Copy only when the installed copy differs, and copy over the top rather
+    # than deleting first, so saved data in the app folder is never wiped.
+    if [ ! -f "$TARGET/config.xml" ] || ! cmp -s "$SRC/stamp.txt" "$TARGET/stamp.txt"; then
+        mkdir -p "$TARGET" || fail "cannot create $TARGET"
+        cp -r "$SRC/." "$TARGET/" || fail "copy to $TARGET failed"
+    fi
+    sqlite3 "$DB" <<EOF
+INSERT OR IGNORE INTO interfaces(interface) VALUES('application');
+INSERT OR IGNORE INTO handlerIds(handlerId) VALUES('$APP_ID');
+INSERT OR REPLACE INTO properties(handlerId,name,value) VALUES('$APP_ID','lipcId','$APP_ID');
+INSERT OR REPLACE INTO properties(handlerId,name,value) VALUES('$APP_ID','command','/usr/bin/mesquite -l $APP_ID -c file://$TARGET/');
+INSERT OR REPLACE INTO properties(handlerId,name,value) VALUES('$APP_ID','supportedOrientation','U');
+EOF
+    [ $? -eq 0 ] || fail "could not register the app"
+}
+
+launch() {
+    mkdir -p "$DATA"
+    backup
+    readstats
+    install_app
+    sleep 2
+    nohup lipc-set-prop com.lab126.appmgrd start "app://$APP_ID" >/dev/null 2>&1 &
+}
+
+update() {
+    SITE=$(sed -n 's/^SITE=//p' "$DATA/update.conf" 2>/dev/null | head -n 1)
+    [ -n "$SITE" ] || fail "no update address. Reinstall from the website."
+    TMP="$DATA/tmp-update"
+    rm -rf "$TMP"
+    mkdir -p "$TMP" || fail "cannot create a temporary folder"
+    say "downloading update..."
+    curl -fsSL -m 180 -o "$TMP/bundle.tar.gz" "$SITE/bundle/inkhome-device.tar.gz" || { rm -rf "$TMP"; fail "download failed. Check Wi-Fi."; }
+    tar -xzf "$TMP/bundle.tar.gz" -C "$TMP" 2>/dev/null || gunzip -c "$TMP/bundle.tar.gz" | tar -x -C "$TMP" || { rm -rf "$TMP"; fail "the update file is damaged"; }
+    [ -f "$TMP/documents/inkhome/config.xml" ] && [ -f "$TMP/documents/inkhome/ctl" ] || { rm -rf "$TMP"; fail "the update file is incomplete"; }
+    # Keep the app selection made in the web installer.
+    [ -f "$SRC/js/enabled.js" ] && cp "$SRC/js/enabled.js" "$TMP/documents/inkhome/js/enabled.js"
+    backup
+    cp -r "$TMP/documents/." "$US/documents/" || { rm -rf "$TMP"; fail "could not copy the update"; }
+    [ -d "$TMP/extensions" ] && mkdir -p "$US/extensions" && cp -r "$TMP/extensions/." "$US/extensions/"
+    rm -rf "$TMP"
+    say "updated. Starting..."
+    install_app
+    sleep 2
+    nohup lipc-set-prop com.lab126.appmgrd start "app://$APP_ID" >/dev/null 2>&1 &
+}
+
+# Removes the app and its launchers. Your data in /mnt/us/inkhome and your
+# wallpapers are left in place; delete those folders by hand if you want.
+uninstall() {
+    backup
+    sqlite3 "$DB" "DELETE FROM properties WHERE handlerId='$APP_ID'; DELETE FROM handlerIds WHERE handlerId='$APP_ID';" 2>/dev/null
+    rm -rf "$TARGET"
+    rm -f "$US/documents/Inkhome.sh" "$US/documents/InkhomeUpdate.sh" "$US/documents/InkhomeUninstall.sh"
+    rm -rf "$US/extensions/inkhome"
+    rm -rf "$SRC"
+    say "removed. Your data is still in the inkhome folder."
+}
+
+main() {
+    case "$1" in
+        launch) launch ;;
+        backup) backup; say "backup saved" ;;
+        update) update ;;
+        uninstall) uninstall ;;
+        awake-on) lipc-set-prop com.lab126.powerd preventScreenSaver 1; say "screen will stay on" ;;
+        awake-off) lipc-set-prop com.lab126.powerd preventScreenSaver 0; say "screen can sleep again" ;;
+        *) echo "usage: ctl launch|backup|update|uninstall|awake-on|awake-off"; return 2 ;;
+    esac
+}
+
+main "$@"; exit $?

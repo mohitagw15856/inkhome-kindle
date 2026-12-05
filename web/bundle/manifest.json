@@ -1,0 +1,81 @@
+{
+  "version": "0.2.0",
+  "files": [
+    {
+      "path": "documents/Inkhome.sh",
+      "size": 100
+    },
+    {
+      "path": "documents/InkhomeUninstall.sh",
+      "size": 113
+    },
+    {
+      "path": "documents/InkhomeUpdate.sh",
+      "size": 107
+    },
+    {
+      "path": "documents/inkhome/config.xml",
+      "size": 3612
+    },
+    {
+      "path": "documents/inkhome/css/ink.css",
+      "size": 8248
+    },
+    {
+      "path": "documents/inkhome/ctl",
+      "size": 6208
+    },
+    {
+      "path": "documents/inkhome/index.html",
+      "size": 852
+    },
+    {
+      "path": "documents/inkhome/js/apps-feed.js",
+      "size": 21434
+    },
+    {
+      "path": "documents/inkhome/js/apps-life.js",
+      "size": 18753
+    },
+    {
+      "path": "documents/inkhome/js/apps-mind.js",
+      "size": 22808
+    },
+    {
+      "path": "documents/inkhome/js/apps-notes.js",
+      "size": 12232
+    },
+    {
+      "path": "documents/inkhome/js/apps-track.js",
+      "size": 11888
+    },
+    {
+      "path": "documents/inkhome/js/core.js",
+      "size": 10655
+    },
+    {
+      "path": "documents/inkhome/js/decks.js",
+      "size": 26476
+    },
+    {
+      "path": "documents/inkhome/js/enabled.js",
+      "size": 117
+    },
+    {
+      "path": "documents/inkhome/stamp.txt",
+      "size": 23
+    },
+    {
+      "path": "extensions/inkhome/bin/run.sh",
+      "size": 122
+    },
+    {
+      "path": "extensions/inkhome/config.xml",
+      "size": 304
+    },
+    {
+      "path": "extensions/inkhome/menu.json",
+      "size": 916
+    }
+  ]
+}

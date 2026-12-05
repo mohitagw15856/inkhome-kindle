@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inkhome screenshot stage</title>
+<style>
+    html, body { margin: 0; height: 100%; background: #e9e4d8; }
+    .kindle { position: absolute; left: 50%; top: 50%; width: 536px; height: 724px; margin: -400px 0 0 -306px; padding: 34px 38px 42px; background: #1c1a17; border-radius: 30px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28); }
+    iframe { width: 536px; height: 724px; border: 0; background: #fff; display: block; }
+</style>
+</head>
+<body>
+<!-- Shows one Inkhome screen with demo data, for README pictures.
+     /test/shot.html?go=habits   optional: &param=hsk1  &tap=Show%20answer  &page=1 -->
+<div class="kindle"><iframe id="k" src="../device/documents/inkhome/index.html"></iframe></div>
+<script>
+const q = new URLSearchParams(location.search);
+const frame = document.getElementById("k");
+frame.addEventListener("load", () => {
+    const w = frame.contentWindow, I = w.Ink, day = (n) => I.dkey(I.addDays(new Date(), -n));
+    let s = 11;
+    const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+    w.localStorage.clear();
+    I.set("booted", true);
+    I.set("habits", [{ id: "h1", name: "Read 20 minutes" }, { id: "h2", name: "Mandarin flashcards" }, { id: "h3", name: "Walk" }, { id: "h4", name: "Journal" }]);
+    const hl = {}, mood = {}, read = {}, weight = {}, water = {}, focus = {}, journal = {};
+    for (let i = 0; i < 340; i++) {
+        const k = day(i);
+        hl[k] = {};
+        if (i < 23 || rnd() < 0.8) hl[k].h1 = 1;
+        if (i < 6 || rnd() < 0.65) hl[k].h2 = 1;
+        if (rnd() < 0.5) hl[k].h3 = 1;
+        if (i > 0 && rnd() < 0.6) hl[k].h4 = 1;
+        if (i > 0 && rnd() < 0.9) mood[k] = 2 + Math.floor(rnd() * 4);
+        if (i < 23 || rnd() < 0.7) read[k] = { min: 10 + Math.floor(rnd() * 50), pages: 5 + Math.floor(rnd() * 30) };
+        if (i < 30 && i % 2 === 0) weight[k] = Math.round((74.5 - (30 - i) * 0.07 + rnd() * 0.6) * 10) / 10;
+        if (i < 7) { water[k] = 3 + Math.floor(rnd() * 5); focus[k] = Math.floor(rnd() * 5); }
+    }
+    delete hl[day(0)].h3;
+    journal[day(1)] = "Finished the wallpaper studio. Long walk by the river after.";
+    journal[day(2)] = "Slow start, good evening. Read sixty pages.";
+    I.set("habitlog", hl); I.set("mood", mood); I.set("readlog", read); I.set("weight", weight); I.set("water", water); I.set("focuslog", focus); I.set("journal", journal);
+    I.set("tasks", [{ id: "t1", text: "Renew passport", done: false, src: "local", due: "" }, { id: "t2", text: "Call the dentist", done: false, src: "local" }, { id: "t3", text: "Post the parcel", done: true, src: "local" }]);
+    I.set("countdowns", [{ id: "c1", name: "Trip to Chengdu", date: I.dkey(I.addDays(new Date(), 41)) }, { id: "c2", name: "HSK 2 exam", date: I.dkey(I.addDays(new Date(), 97)) }]);
+    I.set("notes", [{ id: "n1", text: "Packing list\npassport, charger, Kindle", updated: day(0) }, { id: "n2", text: "Ideas for the garden", updated: day(3) }]);
+    I.set("tally", [{ id: "k1", name: "Press-ups", n: 40 }, { id: "k2", name: "Cups of tea", n: 3 }]);
+    I.set("books", [{ id: "b1", title: "Middlemarch", author: "George Eliot", status: "reading" }, { id: "b2", title: "The Left Hand of Darkness", author: "Ursula K. Le Guin", status: "reading" },
+        { id: "b3", title: "Piranesi", author: "Susanna Clarke", status: "done", finished: day(20), rating: 5 }, { id: "b4", title: "Stoner", author: "John Williams", status: "done", finished: day(70), rating: 4 }]);
+    I.set("spend", [{ id: "s1", date: day(0), amount: 4.2, cat: "Food" }, { id: "s2", date: day(0), amount: 2.8, cat: "Transport" }, { id: "s3", date: day(1), amount: 31.5, cat: "Food" }, { id: "s4", date: day(2), amount: 12, cat: "Fun" }, { id: "s5", date: day(3), amount: 48, cat: "Home" }]);
+    I.set("spendcfg", { symbol: "£" });
+    I.set("srs.hsk1", Object.fromEntries(Array.from({ length: 34 }, (_, i) => [i, [2.5, 6, 2, I.dayNum() + (i % 5) - 1]])));
+    const game = I.sudokuMake("medium", rnd);
+    let filled = 0;
+    for (let i = 0; i < 81 && filled < 9; i++) if (!game.cells[i]) { game.cells[i] = game.sol[i]; filled++; }
+    I.set("sudoku", game);
+    if (q.get("page")) I.set("homepage", +q.get("page"));
+    if (q.get("dark")) I.set("theme", { dark: true });
+    I.applyTheme();
+    let param = q.get("param");
+    if (param && /^[\[{]/.test(param)) param = JSON.parse(param);
+    I.go(q.get("go") || "home", param || undefined);
+    setTimeout(() => {
+        const label = q.get("tap");
+        if (!label) return;
+        const hit = [...w.document.querySelectorAll("button, .item, .tile")].find((n) => n.onclick && n.textContent.includes(label));
+        if (hit) hit.onclick({ preventDefault() {} });
+    }, 400);
+});
+</script>
+</body>
+</html>
